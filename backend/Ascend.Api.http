@@ -1,0 +1,61 @@
+@hostAddress = http://localhost:5000
+
+GET {{hostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+# Register: valid (201). Send twice to see the 409 duplicate response.
+POST {{hostAddress}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "alice",
+  "password": "password123"
+}
+
+###
+
+# Register: invalid (400), username too short and password too short
+POST {{hostAddress}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "al",
+  "password": "short"
+}
+
+###
+
+# Login: correct credentials (200). Register alice first.
+POST {{hostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "alice",
+  "password": "password123"
+}
+
+###
+
+# Login: wrong password (401)
+POST {{hostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "alice",
+  "password": "wrong-password"
+}
+
+###
+
+# Login: unknown user (401, identical body to wrong password)
+POST {{hostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "nobody",
+  "password": "password123"
+}
+
+###

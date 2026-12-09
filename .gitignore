@@ -1,0 +1,22 @@
+# .NET build output
+bin/
+obj/
+
+# Node
+node_modules/
+dist/
+
+# Environment / secrets
+.env
+.env.*
+
+# IDE / OS noise
+.vs/
+*.user
+*.log
+.DS_Store
+
+# SQLite database files
+*.db
+*.db-shm
+*.db-wal

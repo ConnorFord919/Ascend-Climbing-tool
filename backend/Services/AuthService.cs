@@ -25,11 +25,13 @@ public class AuthService : IAuthService
 
     private readonly AppDbContext _db;
     private readonly IPasswordHasher<User> _passwordHasher;
+    private readonly ITokenService _tokenService;
 
-    public AuthService(AppDbContext db, IPasswordHasher<User> passwordHasher)
+    public AuthService(AppDbContext db, IPasswordHasher<User> passwordHasher, ITokenService tokenService)
     {
         _db = db;
         _passwordHasher = passwordHasher;
+        _tokenService = tokenService;
     }
 
     public async Task<RegisterResponse> RegisterAsync(RegisterRequest request)
@@ -95,6 +97,19 @@ public class AuthService : IAuthService
         }
 
         return new LoginResponse
+        {
+            Id = user.Id,
+            Username = user.Username,
+            Token = _tokenService.CreateToken(user),
+        };
+    }
+
+    public async Task<CurrentUserResponse> GetCurrentUserAsync(int userId)
+    {
+        var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId)
+            ?? throw new UserNotFoundException();
+
+        return new CurrentUserResponse
         {
             Id = user.Id,
             Username = user.Username,

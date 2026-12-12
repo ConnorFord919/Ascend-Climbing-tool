@@ -1,8 +1,10 @@
+using System.Security.Claims;
 using Ascend.Api.Dtos.Auth;
 using Ascend.Api.Exceptions;
 using Ascend.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace Ascend.Api.Controllers;
 
@@ -42,6 +44,28 @@ public class AuthController : ControllerBase
         }
         catch (InvalidCredentialsException ex)
         {
+            return Problem(detail: ex.Message, statusCode: StatusCodes.Status401Unauthorized);
+        }
+    }
+
+    [Authorize]
+    [HttpGet("me")]
+    public async Task<ActionResult<CurrentUserResponse>> Me()
+    {
+        // [Authorize] has already validated the token; read the user id from its
+        // "sub" claim (short name works because MapInboundClaims = false).
+        if (!int.TryParse(User.FindFirstValue(JwtRegisteredClaimNames.Sub), out var userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            return Ok(await _authService.GetCurrentUserAsync(userId));
+        }
+        catch (UserNotFoundException ex)
+        {
+            // Valid token for a user that no longer exists: treat as signed out.
             return Problem(detail: ex.Message, statusCode: StatusCodes.Status401Unauthorized);
         }
     }

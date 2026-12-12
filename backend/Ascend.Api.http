@@ -27,7 +27,8 @@ Content-Type: application/json
 
 ###
 
-# Login: correct credentials (200). Register alice first.
+# Login: correct credentials (200, returns a token). Register alice first.
+# @name login
 POST {{hostAddress}}/api/auth/login
 Content-Type: application/json
 
@@ -57,5 +58,16 @@ Content-Type: application/json
   "username": "nobody",
   "password": "password123"
 }
+
+###
+
+# Me: uses the token from the "login" request above (send that first). 200.
+GET {{hostAddress}}/api/auth/me
+Authorization: Bearer {{login.response.body.$.token}}
+
+###
+
+# Me: no token (401)
+GET {{hostAddress}}/api/auth/me
 
 ###

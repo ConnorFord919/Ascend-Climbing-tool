@@ -9,4 +9,7 @@ public interface IAuthService
 
     /// <exception cref="Exceptions.InvalidCredentialsException">Unknown username or wrong password (deliberately indistinguishable).</exception>
     Task<LoginResponse> LoginAsync(LoginRequest request);
+
+    /// <exception cref="Exceptions.UserNotFoundException">No user has this id (e.g. deleted after the token was issued).</exception>
+    Task<CurrentUserResponse> GetCurrentUserAsync(int userId);
 }

@@ -19,6 +19,8 @@ Every service has an interface (IAuthService/AuthService, ITokenService/TokenSer
 DTOs are separate files, one class per file, named to match the class (RegisterRequest.cs, not a combined AuthDtos.cs). Grouped in feature subfolders under Dtos/.
 DTOs only carry data relevant to their direction of travel. Request DTOs never contain server-assigned fields (like Id); response DTOs never leak internal fields (like PasswordHash).
 Validation via DataAnnotations lives on REQUEST DTOs only ([Required], [MinLength], etc.) — [ApiController] auto-validates these before the action runs. Response DTOs are never annotated this way — the auto-validation pipeline doesn't run on outbound data, so it would be inert. Response correctness is handled via non-nullable types + defensive coding instead.
+Validation limits (min/max lengths etc.) are named constants, never inline magic numbers — on BOTH sides. Frontend: grouped per field in src/config.ts (e.g. USERNAME_RULES = { minLength, maxLength }). Backend (to adopt when next touching validation): a static class of `const` fields (e.g. ValidationRules.UsernameMinLength), because attribute arguments like [StringLength(...)] must be compile-time constants, so they can't come from appsettings.json. The two sets of values are kept in sync by hand; the backend is the authority, the frontend copy only gives instant feedback. Currently RegisterRequest.cs still uses literals (3/32, 8/128).
+CORS: the frontend dev server origin (http://localhost:5173, fixed via strictPort in vite.config.ts) is allowed by a named "Frontend" policy; allowed origins come from Cors:AllowedOrigins in appsettings.json. app.UseCors() goes before UseAuthentication/UseAuthorization.
 Non-nullable DTO string properties get = string.Empty; defaults to satisfy nullable reference type analysis, rather than required (consistency choice — required is known/available but not currently used, to keep one consistent pattern across DTOs).
 Async-first for anything that will eventually touch I/O. Service methods are written as Task<T> / async Task<T> from the start — even before persistence existed, stub methods returned Task.FromResult(...) specifically so the signature wouldn't need to change (and ripple into the interface + controller) once real await-based DB calls were added.
 Persistence: EF Core with SQLite (AppDbContext in Data/). The database file is backend/ascend.db (git-ignored); create or update it with `dotnet ef database update --project backend`, and add schema changes with `dotnet ef migrations add <Name> --project backend`. Username uniqueness is enforced by a unique index, not just the service's pre-check.
@@ -28,21 +30,30 @@ Login does not distinguish "user not found" from "wrong password." Both failure 
 Timing-safe dummy hash comparison: when a username isn't found, LoginAsync still performs a real password-hash verification against a fixed dummy hash (not skipped), so failed-login response time doesn't leak whether the username exists. The dummy hash is a hardcoded, precomputed constant (DummyPasswordHash in AuthService) generated with the hasher's current defaults (V3, HMAC-SHA512, 100,000 iterations), so it costs the same to verify as a real hash. Regenerate it if the hasher's iteration count changes.
 PasswordVerificationResult has 3 states, not 2: Failed, Success, SuccessRehashNeeded. The rehash case is handled by transparently re-hashing with current parameters while the plaintext is available, then proceeding as a successful login.
 JWT / Auth setup
-Symmetric signing (SymmetricSecurityKey + HmacSha256) — same key signs (TokenService) and validates (Program.cs JWT Bearer config). Key/issuer/audience/expiry all come from appsettings.json under a Jwt: section, read via IConfiguration — never hardcoded.
+Symmetric signing (SymmetricSecurityKey + HmacSha256) — same key signs (TokenService) and validates (Program.cs JWT Bearer config). Key/issuer/audience/expiry all come from configuration under a Jwt: section, read via IConfiguration — never hardcoded. Issuer, Audience and ExpiryMinutes (60) are in appsettings.json; Jwt:Key is a secret and lives in .NET user-secrets (outside the repo), NOT appsettings.json. After a fresh clone, set it once: `dotnet user-secrets set "Jwt:Key" "<random 64+ char string>" --project backend`. Program.cs refuses to start if the key is missing or under 32 bytes. Changing the key invalidates every issued token.
+TokenService.CreateToken is synchronous (pure CPU, no I/O, so the async-first rule doesn't apply). Claims: sub (user id), unique_name (username), jti. Validation also pins ValidAlgorithms to HS256 and uses a 30-second ClockSkew instead of the 5-minute default.
+GET /api/auth/me is [Authorize]: reads the user id from the sub claim and returns CurrentUserResponse; a valid token for a since-deleted user gets 401.
 MapInboundClaims = false is required in the JWT Bearer options — without it, ASP.NET Core remaps short claim names (e.g. unique_name) to long legacy URIs on the way in, breaking User.FindFirstValue(JwtRegisteredClaimNames.X) lookups that use the short constant.
 app.UseAuthentication() must precede app.UseAuthorization(), both before app.MapControllers().
 Logout, with pure JWT (no server-side session store), is primarily a frontend concern — discard the token client-side. Server-side revocation (blacklisting) is a known, deliberately deferred extension, not yet built.
 Frontend — React + TypeScript
 Project structure
 src/
-├── pages/ # UI + local state only, no direct Axios calls
+├── components/ # shared UI used across pages (Layout.tsx with <Outlet />, Header.tsx)
+├── pages/ # one routed page per file (LoginPage, RegisterPage, ...): UI + local state only, no direct Axios calls
 ├── services/ # API-calling functions (authService.ts), no JSX
+│ # apiClient.ts: the single Axios instance; a REQUEST INTERCEPTOR attaches
+│ # "Authorization: Bearer <token>" from sessionStorage on every call
+│ # tokenStorage.ts: the only code that reads/writes the stored token
+│ # apiError.ts: turns ProblemDetails / network failures into Error(.message)
 ├── types/ # interfaces matching backend DTOs, grouped by feature in ONE file per feature
 │ # (unlike backend DTOs: TypeScript convention is to group related interfaces
 │ # in one file, e.g. auth.ts holds both LoginRequest and LoginResponse)
 ├── context/ # React Context + Provider + custom hook, bundled together per context
 │ └── AuthContext.tsx
 Conventions
+Routing: React Router (the `react-router` package, declarative <BrowserRouter>/<Routes>). All pages render inside the shared Layout route.
+Styling: Tailwind CSS v4 via the @tailwindcss/vite plugin; utility classes inline in JSX, no per-component CSS files. index.css only contains @import "tailwindcss".
 API_BASE_URL (and other plain config constants) live in src/config.ts, NOT in App.tsx. (Originally tried exporting from App.tsx — caused a circular import: App.tsx → AuthContext.tsx → apiClient.ts → back to App.tsx for API_BASE_URL, producing a "Cannot access before initialization" error. Lesson: config constants should be leaf dependencies — files that import nothing from the component tree — so nothing can cycle back through them.)
 typescript
 // src/config.ts

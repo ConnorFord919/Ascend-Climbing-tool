@@ -3,7 +3,7 @@ import * as authService from "../services/authService";
 import { clearStoredToken, getStoredToken, setStoredToken } from "../services/tokenStorage";
 import type { LoginRequest, User } from "../types/auth";
 
-interface AuthContextValue {
+export interface AuthContextValue {
   user: User | null;
   token: string | null;
   isAuthenticated: boolean;

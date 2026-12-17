@@ -11,11 +11,11 @@ function HomePage() {
         <p>Welcome back, {user.username}.</p>
       ) : (
         <p>
-          <Link to="/login" className="text-blue-600 hover:underline">
+          <Link to="/login" className="text-periwinkle-600 hover:underline">
             Log in
           </Link>{" "}
           or{" "}
-          <Link to="/register" className="text-blue-600 hover:underline">
+          <Link to="/register" className="text-periwinkle-600 hover:underline">
             create an account
           </Link>{" "}
           to get started.

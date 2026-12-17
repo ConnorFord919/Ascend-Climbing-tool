@@ -36,11 +36,11 @@ function LoginPage() {
   }
 
   return (
-    <section className="mx-auto max-w-sm rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
+    <section className="mx-auto max-w-sm rounded-lg border border-charcoal-brown-200 bg-white p-6 shadow-sm">
       <h1 className="mb-4 text-2xl font-bold">Log in</h1>
 
       {registeredUsername && !error && (
-        <p className="mb-4 rounded bg-green-100 px-3 py-2 text-green-800">
+        <p className="mb-4 rounded bg-frozen-water-100 px-3 py-2 text-frozen-water-900">
           Account created for {registeredUsername}. Log in below.
         </p>
       )}
@@ -60,7 +60,7 @@ function LoginPage() {
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             required
-            className="rounded border border-gray-300 px-3 py-2 font-normal focus:border-blue-500 focus:outline-none"
+            className="rounded border border-charcoal-brown-300 px-3 py-2 font-normal focus:border-periwinkle-500 focus:ring-2 focus:ring-periwinkle-200 focus:outline-none"
           />
         </label>
         <label className="flex flex-col gap-1 font-medium">
@@ -72,13 +72,13 @@ function LoginPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            className="rounded border border-gray-300 px-3 py-2 font-normal focus:border-blue-500 focus:outline-none"
+            className="rounded border border-charcoal-brown-300 px-3 py-2 font-normal focus:border-periwinkle-500 focus:ring-2 focus:ring-periwinkle-200 focus:outline-none"
           />
         </label>
         <button
           type="submit"
           disabled={isSubmitting}
-          className="cursor-pointer rounded bg-blue-600 py-2 font-semibold text-white hover:bg-blue-700 disabled:cursor-default disabled:opacity-60"
+          className="cursor-pointer rounded bg-periwinkle-600 py-2 font-semibold text-white hover:bg-periwinkle-700 disabled:cursor-default disabled:opacity-60"
         >
           {isSubmitting ? "Logging in…" : "Log in"}
         </button>
@@ -86,7 +86,7 @@ function LoginPage() {
 
       <p className="mt-4 text-sm">
         No account?{" "}
-        <Link to="/register" className="text-blue-600 hover:underline">
+        <Link to="/register" className="text-periwinkle-600 hover:underline">
           Register
         </Link>
       </p>

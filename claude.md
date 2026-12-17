@@ -53,7 +53,14 @@ src/
 │ └── AuthContext.tsx
 Conventions
 Routing: React Router (the `react-router` package, declarative <BrowserRouter>/<Routes>). All pages render inside the shared Layout route.
-Styling: Tailwind CSS v4 via the @tailwindcss/vite plugin; utility classes inline in JSX, no per-component CSS files. index.css only contains @import "tailwindcss".
+Styling: Tailwind CSS v4 via the @tailwindcss/vite plugin; utility classes inline in JSX, no per-component CSS files. index.css contains only @import "tailwindcss" and the @theme block defining the colour palette.
+Colour palette: defined once in the @theme block of frontend/src/index.css (shades 50–950 each, used as e.g. bg-periwinkle-600). Use colours by ROLE, not by taste, and don't use Tailwind's default palette where a role below covers it:
+- Primary — periwinkle: main actions (primary buttons), links, focus rings, active nav. Default shade 600, hover 700.
+- Secondary — amethyst: brand mark, secondary buttons, decorative accents.
+- Highlight — royal-orchid: very saturated; sparing emphasis only (badges, "new"/featured markers). Never for large areas or body text.
+- Success — frozen-water: positive status (signed-in indicator, success notices). Its light shades are very bright, so pair 100 backgrounds with 800–900 text; use 600+ for small marks like dots.
+- Neutral — charcoal-brown: page/surface backgrounds (50–100), borders (200–300), muted text (500–600), body text and headings (800–950).
+- Error/danger: no custom palette, keep Tailwind's red (e.g. bg-red-100 / text-red-700).
 API_BASE_URL (and other plain config constants) live in src/config.ts, NOT in App.tsx. (Originally tried exporting from App.tsx — caused a circular import: App.tsx → AuthContext.tsx → apiClient.ts → back to App.tsx for API_BASE_URL, producing a "Cannot access before initialization" error. Lesson: config constants should be leaf dependencies — files that import nothing from the component tree — so nothing can cycle back through them.)
 typescript
 // src/config.ts

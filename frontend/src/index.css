@@ -1,1 +1,73 @@
 @import "tailwindcss";
+
+/*
+  Ascend colour palette. Each colour becomes Tailwind utilities, e.g.
+  bg-periwinkle-600, text-charcoal-brown-800, border-frozen-water-500.
+  Which colour is used for what is defined in CLAUDE.md (Styling).
+*/
+@theme {
+  /* Neutral: backgrounds, surfaces, borders, body text */
+  --color-charcoal-brown-50: #f3f5f0;
+  --color-charcoal-brown-100: #e7ebe0;
+  --color-charcoal-brown-200: #d0d7c1;
+  --color-charcoal-brown-300: #b8c3a2;
+  --color-charcoal-brown-400: #a1ae84;
+  --color-charcoal-brown-500: #899a65;
+  --color-charcoal-brown-600: #6e7b51;
+  --color-charcoal-brown-700: #525d3c;
+  --color-charcoal-brown-800: #373e28;
+  --color-charcoal-brown-900: #1b1f14;
+  --color-charcoal-brown-950: #13160e;
+
+  /* Highlight: sparing emphasis (badges, featured items) */
+  --color-royal-orchid-50: #fae7fe;
+  --color-royal-orchid-100: #f4cefd;
+  --color-royal-orchid-200: #e99efa;
+  --color-royal-orchid-300: #df6df8;
+  --color-royal-orchid-400: #d43cf6;
+  --color-royal-orchid-500: #c90bf4;
+  --color-royal-orchid-600: #a109c3;
+  --color-royal-orchid-700: #790792;
+  --color-royal-orchid-800: #500561;
+  --color-royal-orchid-900: #280231;
+  --color-royal-orchid-950: #1c0222;
+
+  /* Secondary: brand mark, headings accents, secondary buttons */
+  --color-amethyst-50: #f4ebf9;
+  --color-amethyst-100: #e8d7f4;
+  --color-amethyst-200: #d2afe9;
+  --color-amethyst-300: #bb88dd;
+  --color-amethyst-400: #a460d2;
+  --color-amethyst-500: #8e38c7;
+  --color-amethyst-600: #712d9f;
+  --color-amethyst-700: #552277;
+  --color-amethyst-800: #391650;
+  --color-amethyst-900: #1c0b28;
+  --color-amethyst-950: #14081c;
+
+  /* Primary: main actions, links, focus rings */
+  --color-periwinkle-50: #e9ecfb;
+  --color-periwinkle-100: #d3daf8;
+  --color-periwinkle-200: #a7b5f1;
+  --color-periwinkle-300: #7b90ea;
+  --color-periwinkle-400: #506ae2;
+  --color-periwinkle-500: #2445db;
+  --color-periwinkle-600: #1d37af;
+  --color-periwinkle-700: #152a84;
+  --color-periwinkle-800: #0e1c58;
+  --color-periwinkle-900: #070e2c;
+  --color-periwinkle-950: #050a1f;
+
+  /* Success: positive status (signed-in indicator, success notices) */
+  --color-frozen-water-50: #e5fff8;
+  --color-frozen-water-100: #ccfff1;
+  --color-frozen-water-200: #99ffe4;
+  --color-frozen-water-300: #66ffd6;
+  --color-frozen-water-400: #33ffc9;
+  --color-frozen-water-500: #00ffbb;
+  --color-frozen-water-600: #00cc96;
+  --color-frozen-water-700: #009970;
+  --color-frozen-water-800: #00664b;
+  --color-frozen-water-900: #003325;
+  --color-frozen-water-950: #00241a;
+}

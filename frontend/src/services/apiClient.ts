@@ -18,3 +18,23 @@ apiClient.interceptors.request.use((config) => {
   }
   return config;
 });
+
+// AuthContext registers here to sign the user out when the server stops accepting
+// their token. A callback, because importing AuthContext would be a circular import.
+let sessionExpiredHandler: (() => void) | null = null;
+
+export function setSessionExpiredHandler(handler: (() => void) | null): void {
+  sessionExpiredHandler = handler;
+}
+
+// A 401 on a request that carried the current token means that token has expired (or
+// its user was deleted). On login it means wrong credentials, so that's excluded.
+apiClient.interceptors.response.use(undefined, (error: unknown) => {
+  if (axios.isAxiosError(error) && error.response?.status === 401 && error.config?.url !== "/auth/login") {
+    const token = getStoredToken();
+    if (token && error.config?.headers.get("Authorization") === `Bearer ${token}`) {
+      sessionExpiredHandler?.();
+    }
+  }
+  return Promise.reject(error);
+});

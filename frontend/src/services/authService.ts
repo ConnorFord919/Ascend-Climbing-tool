@@ -1,12 +1,6 @@
 import { apiClient } from "./apiClient";
 import { toError } from "./apiError";
-import type {
-  CurrentUserResponse,
-  LoginRequest,
-  LoginResponse,
-  RegisterRequest,
-  RegisterResponse,
-} from "../types/auth";
+import type { LoginRequest, LoginResponse, RegisterRequest, RegisterResponse } from "../types/auth";
 
 export async function register(request: RegisterRequest): Promise<RegisterResponse> {
   try {
@@ -23,15 +17,5 @@ export async function login(request: LoginRequest): Promise<LoginResponse> {
     return data;
   } catch (error) {
     throw toError(error, "Login failed.");
-  }
-}
-
-// Relies on the request interceptor to send the stored token.
-export async function getCurrentUser(): Promise<CurrentUserResponse> {
-  try {
-    const { data } = await apiClient.get<CurrentUserResponse>("/auth/me");
-    return data;
-  } catch (error) {
-    throw toError(error, "Could not load the current user.");
   }
 }

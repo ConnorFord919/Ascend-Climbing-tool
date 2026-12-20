@@ -22,6 +22,10 @@ namespace Ascend.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -37,6 +41,91 @@ namespace Ascend.Api.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("Ascend.Api.Models.User", b =>
+                {
+                    b.OwnsOne("Ascend.Api.Models.UserPreferences", "Preferences", b1 =>
+                        {
+                            b1.Property<int>("UserId")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<string>("BoulderGradeSystem")
+                                .IsRequired()
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("TEXT")
+                                .HasDefaultValue("VScale");
+
+                            b1.Property<bool>("IsProfilePublic")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("INTEGER")
+                                .HasDefaultValue(true);
+
+                            b1.Property<bool>("ProjectsPrivateByDefault")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<string>("SportGradeSystem")
+                                .IsRequired()
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("TEXT")
+                                .HasDefaultValue("French");
+
+                            b1.Property<string>("UnitSystem")
+                                .IsRequired()
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("TEXT")
+                                .HasDefaultValue("Metric");
+
+                            b1.HasKey("UserId");
+
+                            b1.ToTable("Users");
+
+                            b1.WithOwner()
+                                .HasForeignKey("UserId");
+                        });
+
+                    b.OwnsOne("Ascend.Api.Models.UserProfile", "Profile", b1 =>
+                        {
+                            b1.Property<int>("UserId")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<int?>("ClimbingSinceYear")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<bool>("ClimbsBoulder")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<bool>("ClimbsSport")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<bool>("ClimbsTrad")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<string>("HardestBoulderSend")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<string>("HardestSportSend")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<double?>("HeightCm")
+                                .HasColumnType("REAL");
+
+                            b1.Property<double?>("WingspanCm")
+                                .HasColumnType("REAL");
+
+                            b1.HasKey("UserId");
+
+                            b1.ToTable("Users");
+
+                            b1.WithOwner()
+                                .HasForeignKey("UserId");
+                        });
+
+                    b.Navigation("Preferences")
+                        .IsRequired();
+
+                    b.Navigation("Profile")
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

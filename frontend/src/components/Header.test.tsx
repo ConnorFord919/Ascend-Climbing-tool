@@ -26,17 +26,18 @@ describe("Header", () => {
     expect(screen.getByRole("link", { name: "Register" })).toHaveAttribute("href", "/register");
   });
 
-  it("shows the username and a working log out button when signed in", () => {
+  it("shows only the user menu when signed in", () => {
     const logout = vi.fn();
     vi.mocked(useAuth).mockReturnValue(
       authValue({ user: { id: 1, username: "alice" }, isAuthenticated: true, logout }),
     );
 
     renderHeader();
-    fireEvent.click(screen.getByRole("button", { name: "Log out" }));
-
-    expect(screen.getByText("alice")).toBeInTheDocument();
+    expect(screen.queryByText(/signed in/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Log in" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "alice" }));
+    fireEvent.click(screen.getByRole("button", { name: "Log out" }));
     expect(logout).toHaveBeenCalledOnce();
   });
 });

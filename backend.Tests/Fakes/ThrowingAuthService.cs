@@ -17,6 +17,4 @@ public class ThrowingAuthService : IAuthService
     public Task<RegisterResponse> RegisterAsync(RegisterRequest request) => throw _exception;
 
     public Task<LoginResponse> LoginAsync(LoginRequest request) => throw _exception;
-
-    public Task<CurrentUserResponse> GetCurrentUserAsync(int userId) => throw _exception;
 }

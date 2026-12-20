@@ -33,7 +33,7 @@ function RegisterPage() {
   }
 
   return (
-    <section className="mx-auto max-w-sm rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
+    <section className="mx-auto max-w-sm rounded-lg border border-charcoal-brown-200 bg-white p-6 shadow-sm">
       <h1 className="mb-4 text-2xl font-bold">Create an account</h1>
 
       {error && (
@@ -53,9 +53,9 @@ function RegisterPage() {
             required
             minLength={USERNAME_RULES.minLength}
             maxLength={USERNAME_RULES.maxLength}
-            className="rounded border border-gray-300 px-3 py-2 font-normal focus:border-blue-500 focus:outline-none"
+            className="rounded border border-charcoal-brown-300 px-3 py-2 font-normal focus:border-periwinkle-500 focus:ring-2 focus:ring-periwinkle-200 focus:outline-none"
           />
-          <small className="font-normal text-gray-500">
+          <small className="font-normal text-charcoal-brown-600">
             {USERNAME_RULES.minLength}–{USERNAME_RULES.maxLength} characters.
           </small>
         </label>
@@ -70,14 +70,14 @@ function RegisterPage() {
             required
             minLength={PASSWORD_RULES.minLength}
             maxLength={PASSWORD_RULES.maxLength}
-            className="rounded border border-gray-300 px-3 py-2 font-normal focus:border-blue-500 focus:outline-none"
+            className="rounded border border-charcoal-brown-300 px-3 py-2 font-normal focus:border-periwinkle-500 focus:ring-2 focus:ring-periwinkle-200 focus:outline-none"
           />
-          <small className="font-normal text-gray-500">At least {PASSWORD_RULES.minLength} characters.</small>
+          <small className="font-normal text-charcoal-brown-600">At least {PASSWORD_RULES.minLength} characters.</small>
         </label>
         <button
           type="submit"
           disabled={isSubmitting}
-          className="cursor-pointer rounded bg-blue-600 py-2 font-semibold text-white hover:bg-blue-700 disabled:cursor-default disabled:opacity-60"
+          className="cursor-pointer rounded bg-periwinkle-600 py-2 font-semibold text-white hover:bg-periwinkle-700 disabled:cursor-default disabled:opacity-60"
         >
           {isSubmitting ? "Creating account…" : "Register"}
         </button>
@@ -85,7 +85,7 @@ function RegisterPage() {
 
       <p className="mt-4 text-sm">
         Already have an account?{" "}
-        <Link to="/login" className="text-blue-600 hover:underline">
+        <Link to="/login" className="text-periwinkle-600 hover:underline">
           Log in
         </Link>
       </p>

@@ -1,6 +1,7 @@
 import type { AxiosAdapter, InternalAxiosRequestConfig } from "axios";
-import { describe, expect, it } from "vitest";
-import { apiClient } from "./apiClient";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { httpError } from "../test/httpError";
+import { apiClient, setSessionExpiredHandler } from "./apiClient";
 import { setStoredToken } from "./tokenStorage";
 
 // Instead of hitting the network, capture the request exactly as it would be sent
@@ -28,5 +29,34 @@ describe("apiClient request interceptor", () => {
     const request = await sendAndCapture();
 
     expect(request.headers.has("Authorization")).toBe(false);
+  });
+});
+
+describe("apiClient session expiry", () => {
+  afterEach(() => setSessionExpiredHandler(null));
+
+  // The server answers with `status`; returns how often the session was reported expired.
+  async function expiryReports(url: string, status: number): Promise<number> {
+    const handler = vi.fn();
+    setSessionExpiredHandler(handler);
+    const adapter: AxiosAdapter = async (config) => {
+      const error = httpError(status, null);
+      error.config = config;
+      throw error;
+    };
+    await expect(apiClient.get(url, { adapter })).rejects.toThrow();
+    return handler.mock.calls.length;
+  }
+
+  it("reports a 401 for the stored token", async () => {
+    setStoredToken("expired");
+    expect(await expiryReports("/account/me", 401)).toBe(1);
+  });
+
+  it("ignores failed logins, other errors and calls made while signed out", async () => {
+    expect(await expiryReports("/account/me", 401)).toBe(0);
+    setStoredToken("valid");
+    expect(await expiryReports("/auth/login", 401)).toBe(0);
+    expect(await expiryReports("/account/profile", 400)).toBe(0);
   });
 });

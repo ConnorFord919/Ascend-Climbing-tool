@@ -8,8 +8,10 @@ export function authValue(overrides: Partial<AuthContextValue> = {}): AuthContex
     token: null,
     isAuthenticated: false,
     isLoading: false,
+    isSessionExpired: false,
     login: vi.fn(),
     logout: vi.fn(),
+    updateUser: vi.fn(),
     ...overrides,
   };
 }

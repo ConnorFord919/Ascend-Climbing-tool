@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Ascend.Api.Controllers;
 using Ascend.Api.Dtos.Auth;
 using Ascend.Api.Exceptions;
@@ -35,16 +34,5 @@ public class AuthControllerTests
         var result = await controller.Login(new LoginRequest());
 
         Assert.Equal(StatusCodes.Status401Unauthorized, Assert.IsType<ObjectResult>(result.Result).StatusCode);
-    }
-
-    [Fact]
-    public async Task Me_TokenWithoutSubClaim_Returns401()
-    {
-        var controller = CreateController(new InvalidOperationException("service should not be called"));
-        controller.ControllerContext.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity());
-
-        var result = await controller.Me();
-
-        Assert.IsType<UnauthorizedResult>(result.Result);
     }
 }

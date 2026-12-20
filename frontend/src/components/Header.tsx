@@ -1,5 +1,6 @@
 import { Link, NavLink } from "react-router";
 import { useAuth } from "../context/AuthContext";
+import UserMenu from "./UserMenu";
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   `text-periwinkle-600 hover:underline ${isActive ? "font-semibold underline" : ""}`;
@@ -11,17 +12,7 @@ function Header() {
   if (isLoading) {
     authArea = <span className="text-sm text-charcoal-brown-600">Checking session…</span>;
   } else if (user) {
-    authArea = (
-      <>
-        <span className="flex items-center gap-2 text-sm text-charcoal-brown-600">
-          <span className="size-2.5 rounded-full bg-frozen-water-600" aria-hidden="true" />
-          Signed in as <strong className="text-charcoal-brown-950">{user.username}</strong>
-        </span>
-        <button type="button" onClick={logout} className="cursor-pointer text-periwinkle-600 hover:underline">
-          Log out
-        </button>
-      </>
-    );
+    authArea = <UserMenu username={user.username} onLogout={logout} />;
   } else {
     authArea = (
       <>

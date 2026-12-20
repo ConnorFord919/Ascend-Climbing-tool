@@ -1,5 +1,6 @@
 // Mirrors backend/Dtos/Auth. camelCase because System.Text.Json serializes that way.
 
+// The signed-in user, as held in AuthContext.
 export interface User {
   id: number;
   username: string;
@@ -25,6 +26,3 @@ export interface LoginResponse {
   username: string;
   token: string;
 }
-
-// GET /api/auth/me
-export type CurrentUserResponse = User;

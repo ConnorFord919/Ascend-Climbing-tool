@@ -111,25 +111,4 @@ public sealed class AuthServiceTests : IDisposable
             Assert.Equal(PasswordVerificationResult.Success, _hasher.VerifyHashedPassword(user, user.PasswordHash, Password));
         }
     }
-
-    [Fact]
-    public async Task GetCurrentUser_ExistingId_ReturnsUser()
-    {
-        await RegisterAsync("alice");
-        using var db = _testDb.CreateContext();
-        var id = (await db.Users.SingleAsync()).Id;
-
-        var response = await CreateService(db).GetCurrentUserAsync(id);
-
-        Assert.Equal(id, response.Id);
-        Assert.Equal("alice", response.Username);
-    }
-
-    [Fact]
-    public async Task GetCurrentUser_UnknownId_ThrowsUserNotFound()
-    {
-        using var db = _testDb.CreateContext();
-
-        await Assert.ThrowsAsync<UserNotFoundException>(() => CreateService(db).GetCurrentUserAsync(999));
-    }
 }

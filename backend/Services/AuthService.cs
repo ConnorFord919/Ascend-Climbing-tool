@@ -3,16 +3,12 @@ using Ascend.Api.Dtos.Auth;
 using Ascend.Api.Exceptions;
 using Ascend.Api.Models;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ascend.Api.Services;
 
 public class AuthService : IAuthService
 {
-    // SQLite extended error code for a UNIQUE constraint violation.
-    private const int SqliteConstraintUnique = 2067;
-
     // Precomputed PasswordHasher V3 hash (HMAC-SHA512, 100,000 iterations, 16-byte
     // salt) of a random, discarded password. Verified against when a username isn't
     // found, so that path costs the same as a real verification. It's a constant, not
@@ -50,8 +46,7 @@ public class AuthService : IAuthService
         {
             await _db.SaveChangesAsync();
         }
-        catch (DbUpdateException ex)
-            when (ex.InnerException is SqliteException { SqliteExtendedErrorCode: SqliteConstraintUnique })
+        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
             // Another request registered the same name between our AnyAsync check
             // and this insert; the unique index rejected it.
@@ -101,18 +96,6 @@ public class AuthService : IAuthService
             Id = user.Id,
             Username = user.Username,
             Token = _tokenService.CreateToken(user),
-        };
-    }
-
-    public async Task<CurrentUserResponse> GetCurrentUserAsync(int userId)
-    {
-        var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId)
-            ?? throw new UserNotFoundException();
-
-        return new CurrentUserResponse
-        {
-            Id = user.Id,
-            Username = user.Username,
         };
     }
 }

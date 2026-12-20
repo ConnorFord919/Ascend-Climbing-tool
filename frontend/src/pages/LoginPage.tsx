@@ -8,7 +8,7 @@ interface LoginLocationState {
 }
 
 function LoginPage() {
-  const { login, isAuthenticated } = useAuth();
+  const { login, isAuthenticated, isSessionExpired } = useAuth();
   const navigate = useNavigate();
   const registeredUsername = (useLocation().state as LoginLocationState | null)?.registeredUsername;
 
@@ -39,6 +39,11 @@ function LoginPage() {
     <section className="mx-auto max-w-sm rounded-lg border border-charcoal-brown-200 bg-white p-6 shadow-sm">
       <h1 className="mb-4 text-2xl font-bold">Log in</h1>
 
+      {isSessionExpired && !registeredUsername && !error && (
+        <p role="status" className="mb-4 rounded bg-charcoal-brown-100 px-3 py-2">
+          Your session has expired. Please log in again.
+        </p>
+      )}
       {registeredUsername && !error && (
         <p className="mb-4 rounded bg-frozen-water-100 px-3 py-2 text-frozen-water-900">
           Account created for {registeredUsername}. Log in below.

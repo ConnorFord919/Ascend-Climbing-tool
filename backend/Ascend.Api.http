@@ -61,13 +61,59 @@ Content-Type: application/json
 
 ###
 
-# Me: uses the token from the "login" request above (send that first). 200.
-GET {{hostAddress}}/api/auth/me
+# Account: uses the token from the "login" request above (send that first). 200.
+GET {{hostAddress}}/api/account/me
 Authorization: Bearer {{login.response.body.$.token}}
 
 ###
 
-# Me: no token (401)
-GET {{hostAddress}}/api/auth/me
+# Account: update username and email (200; 409 if the username is taken)
+PUT {{hostAddress}}/api/account/identity
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "username": "alice",
+  "email": "alice@example.com"
+}
+
+###
+
+# Account: replace the profile. Null or omitted fields are cleared.
+# Sends use the canonical scales: YDS for sport, Font for boulder.
+PUT {{hostAddress}}/api/account/profile
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "heightCm": 170,
+  "wingspanCm": 175,
+  "hardestSportSend": "5.12a",
+  "hardestBoulderSend": "7A",
+  "climbsTrad": false,
+  "climbsSport": true,
+  "climbsBoulder": true,
+  "climbingSinceYear": 2019
+}
+
+###
+
+# Account: replace the preferences. Every field is required.
+PUT {{hostAddress}}/api/account/preferences
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "isProfilePublic": true,
+  "sportGradeSystem": "ewbank",
+  "boulderGradeSystem": "font",
+  "projectsPrivateByDefault": false,
+  "unitSystem": "metric"
+}
+
+###
+
+# Account: no token (401)
+GET {{hostAddress}}/api/account/me
 
 ###

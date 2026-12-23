@@ -12,14 +12,29 @@ vi.mock("../services/accountService");
 vi.mock("../services/climbService");
 vi.mock("../services/locationService");
 
-function renderPage() {
-  render(<ProjectsPage />, { wrapper: MemoryRouter }); // for its links
+function renderPage(path = "/projects") {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <ProjectsPage />
+    </MemoryRouter>,
+  );
 }
 
-async function renderLoaded() {
-  renderPage();
-  await screen.findByRole("form", { name: "Add a climb" });
+async function renderLoaded(path?: string) {
+  renderPage(path);
+  await screen.findByRole("button", { name: "Add a climb" });
 }
+
+async function renderWithForm() {
+  await renderLoaded();
+  fireEvent.click(screen.getByRole("button", { name: "Add a climb" }));
+}
+
+const tab = (name: string) => screen.getByRole("button", { name });
+const choose = (climb: string, item: string) => {
+  fireEvent.click(screen.getByRole("button", { name: `Options for ${climb}` }));
+  fireEvent.click(screen.getByRole("button", { name: item }));
+};
 
 const change = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -43,27 +58,97 @@ describe("ProjectsPage", () => {
     vi.mocked(climbService.getProjects).mockResolvedValue([testClimb()]);
     await renderLoaded();
 
-    const list = within(screen.getByRole("list", { name: "Your projects" }));
+    const list = within(screen.getByRole("list", { name: "Ongoing projects" }));
     expect(list.getByText("The Slab")).toBeInTheDocument();
     expect(list.getByText("Boulder · Castle Hill")).toBeInTheDocument();
     expect(list.getByText("V3")).toBeInTheDocument();
     expect(list.getByRole("link", { name: /The Slab/ })).toHaveAttribute("href", "/projects/1");
   });
 
-  it("marks only completed projects as completed", async () => {
-    vi.mocked(climbService.getProjects).mockResolvedValue([
-      testClimb({ id: 1, name: "Done", projectStatus: "sent" }),
-      testClimb({ id: 2, name: "Still trying" }),
-    ]);
+  const oneOfEach = [
+    testClimb({ id: 1, name: "Trying" }),
+    testClimb({ id: 2, name: "Done", projectStatus: "sent" }),
+    testClimb({ id: 3, name: "Later", projectStatus: "shelved" }),
+  ];
+  const shownNames = () =>
+    within(screen.getByRole("list", { name: /projects$/ }))
+      .getAllByRole("link")
+      .map((link) => link.querySelector("p")!.textContent);
+
+  it("shows one status at a time, and never offers to complete a project", async () => {
+    vi.mocked(climbService.getProjects).mockResolvedValue(oneOfEach);
     await renderLoaded();
 
-    const [done, trying] = screen.getAllByRole("listitem");
-    expect(within(done).getByText("Completed project")).toBeInTheDocument();
-    expect(within(trying).queryByText("Completed project")).not.toBeInTheDocument();
+    for (const [name, climb, items] of [
+      ["Ongoing 1", "Trying", ["Shelve", "Delete"]],
+      ["Completed 1", "Done", ["Reopen", "Delete"]],
+      ["Shelved 1", "Later", ["Move to ongoing", "Delete"]],
+    ] as const) {
+      fireEvent.click(tab(name));
+      expect(tab(name)).toHaveAttribute("aria-pressed", "true");
+      expect(shownNames()).toEqual([climb]);
+
+      const options = screen.getByRole("button", { name: `Options for ${climb}` });
+      fireEvent.click(options);
+      const menu = within(options.parentElement!).getByRole("list");
+      expect(within(menu).getAllByRole("button").map((item) => item.textContent)).toEqual(items);
+    }
   });
 
-  it("adds a boulder project, lists it and clears the card", async () => {
+  it.each([
+    ["/projects?status=shelved", "Later"],
+    ["/projects?status=nonsense", "Trying"],
+  ])("opens %s on the right tab", async (path, climb) => {
+    vi.mocked(climbService.getProjects).mockResolvedValue(oneOfEach);
+    await renderLoaded(path);
+
+    expect(shownNames()).toEqual([climb]);
+  });
+
+  it("shelves a project, moving focus to the tab", async () => {
+    vi.mocked(climbService.getProjects).mockResolvedValue([testClimb()]);
+    vi.mocked(climbService.updateProjectStatus).mockResolvedValue(testClimb({ projectStatus: "shelved" }));
     await renderLoaded();
+
+    choose("The Slab", "Shelve");
+
+    expect(await screen.findByText("Moved The Slab to Shelved.")).toBeInTheDocument();
+    expect(climbService.updateProjectStatus).toHaveBeenCalledWith(1, "shelved");
+    expect(tab("Shelved 1")).toBeInTheDocument();
+    expect(tab("Ongoing 0")).toHaveFocus();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("keeps the project where it was when moving it fails", async () => {
+    vi.mocked(climbService.getProjects).mockResolvedValue([testClimb()]);
+    vi.mocked(climbService.updateProjectStatus).mockRejectedValue(new Error("Offline."));
+    await renderLoaded();
+
+    choose("The Slab", "Shelve");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Offline.");
+    expect(tab("Ongoing 1")).toBeInTheDocument();
+  });
+
+  it("deletes a project once confirmed, saying what is kept", async () => {
+    vi.mocked(climbService.getProjects).mockResolvedValue([testClimb()]);
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue({ climb: testClimb(), photos: [], entries: [] });
+    vi.mocked(climbService.deleteProject).mockResolvedValue();
+    await renderLoaded();
+
+    choose("The Slab", "Delete");
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText(/climb and its photos will be deleted/)).toBeInTheDocument();
+    expect(climbService.deleteProject).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByText("Removed The Slab from your projects.")).toBeInTheDocument();
+    expect(climbService.deleteProject).toHaveBeenCalledWith(1);
+    expect(tab("Ongoing 0")).toBeInTheDocument();
+  });
+
+  it("adds a boulder project, lists it and closes the popup", async () => {
+    await renderWithForm();
 
     change("Name", "  Dyno ");
     change("Grade", "V5");
@@ -78,12 +163,12 @@ describe("ProjectsPage", () => {
       locationId: null,
       isProject: true,
     });
-    expect(within(screen.getByRole("list", { name: "Your projects" })).getByText("Dyno")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue(""));
+    expect(within(screen.getByRole("list", { name: "Ongoing projects" })).getByText("Dyno")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("switches to the preferred route grades, clearing the grade already picked", async () => {
-    await renderLoaded();
+    await renderWithForm();
 
     change("Grade", "V5");
     change("Discipline", "route");
@@ -108,7 +193,7 @@ describe("ProjectsPage", () => {
   });
 
   it("saves a non-project climb without listing it", async () => {
-    await renderLoaded();
+    await renderWithForm();
 
     change("Name", "Warm-up");
     change("Grade", "V0");
@@ -117,12 +202,12 @@ describe("ProjectsPage", () => {
 
     expect(await screen.findByText(/^Added Warm-up\. It isn't a project/)).toBeInTheDocument();
     expect(climbService.createClimb).toHaveBeenCalledWith(expect.objectContaining({ isProject: false }));
-    expect(screen.queryByRole("list", { name: "Your projects" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Ongoing projects" })).not.toBeInTheDocument();
   });
 
   it("shows the error and keeps what was typed when adding fails", async () => {
     vi.mocked(climbService.createClimb).mockRejectedValue(new Error("Could not add the climb."));
-    await renderLoaded();
+    await renderWithForm();
 
     change("Name", "Dyno");
     change("Grade", "V5");

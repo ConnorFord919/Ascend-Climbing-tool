@@ -55,15 +55,8 @@ window.addEventListener("beforeunload", (event) => {
   }
 });
 
-// Uploads photos one at a time. The key names the place they go; no two on a page may share one.
-// onAdded may be given a photo that the page has already loaded.
-export function usePhotoUploads<T>(
-  key: string,
-  upload: (photo: Blob, uploadId: string) => Promise<T>,
-  onAdded: (added: T) => void,
-) {
-  const queue = getQueue(key);
-  const { progress, failed } = useSyncExternalStore(
+function useUploadState(queue: Queue): UploadState {
+  return useSyncExternalStore(
     useCallback(
       (notify) => {
         queue.notify.add(notify);
@@ -73,6 +66,25 @@ export function usePhotoUploads<T>(
     ),
     () => queue.state,
   );
+}
+
+// The key for photos of a climb itself.
+export const climbUploadsKey = (climbId: number) => `climb.${climbId}`;
+
+// Whether photos are being uploaded to a place, for something that has to wait for them.
+export function useIsUploading(key: string): boolean {
+  return useUploadState(getQueue(key)).progress !== null;
+}
+
+// Uploads photos one at a time. The key names the place they go; no two on a page may share one.
+// onAdded may be given a photo that the page has already loaded.
+export function usePhotoUploads<T>(
+  key: string,
+  upload: (photo: Blob, uploadId: string) => Promise<T>,
+  onAdded: (added: T) => void,
+) {
+  const queue = getQueue(key);
+  const { progress, failed } = useUploadState(queue);
 
   const onAddedRef = useRef(onAdded);
   useEffect(() => {

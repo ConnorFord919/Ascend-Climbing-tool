@@ -52,6 +52,20 @@ public class ClimbsController : CurrentUserController
         }
     }
 
+    // Only the project: a climb that is in any session stays as an ordinary climb.
+    [HttpDelete("{id:int}/project")]
+    public async Task<ActionResult> DeleteProject(int id)
+    {
+        try
+        {
+            return await ForCurrentUserNoContentAsync(userId => _climbService.DeleteProjectAsync(userId, id));
+        }
+        catch (NotAProjectException ex)
+        {
+            return Problem(detail: ex.Message, statusCode: StatusCodes.Status409Conflict);
+        }
+    }
+
     [HttpPost("{id:int}/photos")]
     [RequestSizeLimit(ValidationRules.PhotoRequestMaxBytes)]
     public Task<ActionResult<PhotoResponse>> AddPhoto(int id, [FromForm] UploadPhotoRequest request) =>

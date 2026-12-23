@@ -84,7 +84,7 @@ function SettingsPage() {
             {error}
           </p>
         )}
-        {!account && !error && section !== "locations" && <p className="text-charcoal-brown-600">Loading your account…</p>}
+        {!account && !error && <p className="text-charcoal-brown-600">Loading your account…</p>}
         {/* Every form stays mounted and the others are hidden, so unsaved edits survive changing section. */}
         {account && (
           <>
@@ -93,14 +93,14 @@ function SettingsPage() {
             </div>
             <div hidden={section !== "profile"}>
               <ProfileForm profile={account.profile} preferences={account.preferences} onSave={saveProfile} />
+              {/* Edits in a popup, so it has no unsaved edits to keep and only loads when opened. */}
+              {section === "profile" && <LocationsSection />}
             </div>
             <div hidden={section !== "preferences"}>
               <PreferencesForm preferences={account.preferences} onSave={savePreferences} />
             </div>
           </>
         )}
-        {/* Has no unsaved edits to keep, so it only loads when opened. */}
-        {section === "locations" && <LocationsSection />}
       </div>
     </div>
   );

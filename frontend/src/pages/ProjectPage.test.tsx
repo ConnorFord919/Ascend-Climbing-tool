@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { waitForSaves } from "../hooks/useAutosave";
 import * as climbService from "../services/climbService";
 import * as photoService from "../services/photoService";
 import { testClimb } from "../test/climb";
@@ -30,11 +31,15 @@ function renderPage() {
   render(
     <MemoryRouter initialEntries={["/projects/1"]}>
       <Routes>
+        <Route path="/sessions" element={<p>All sessions list</p>} />
+        <Route path="/projects" element={<p>All projects list</p>} />
         <Route path="/projects/:id" element={<ProjectPage />} />
       </Routes>
     </MemoryRouter>,
   );
 }
+
+const openMenu = async () => fireEvent.click(await screen.findByRole("button", { name: "Options for The Slab" }));
 
 describe("ProjectPage", () => {
   beforeEach(() => void vi.clearAllMocks());
@@ -116,6 +121,98 @@ describe("ProjectPage", () => {
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete photo" }));
     await waitFor(() => expect(photos.getAllByRole("img")).toHaveLength(1));
     expect(photoService.deleteClimbPhoto).toHaveBeenCalledWith(1, 1);
+  });
+
+  it.each([
+    ["unused", [], /climb and its photos will be deleted/],
+    ["unsent", [testEntry(5, ["Crux"])], /added to the project itself will be deleted. Your sessions keep the climb/],
+    ["sent", [testEntry(5, ["Crux"], { sent: true })], /stays in your logbook with its photos/],
+  ])("explains what deleting an %s project does, then deletes it", async (_kind, entries, message) => {
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue({ climb: testClimb(), photos: [], entries });
+    vi.mocked(climbService.deleteProject).mockRejectedValueOnce(new Error("Offline.")).mockResolvedValue();
+    renderPage();
+    const confirmDelete = async () => {
+      await openMenu();
+      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+      const dialog = within(screen.getByRole("dialog"));
+      expect(dialog.getByText(message)).toBeInTheDocument();
+      fireEvent.click(dialog.getByRole("button", { name: "Delete" }));
+    };
+
+    await confirmDelete();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Offline.");
+    await confirmDelete();
+
+    expect(await screen.findByText("All projects list")).toBeInTheDocument();
+    expect(climbService.deleteProject).toHaveBeenCalledWith(1);
+  });
+
+  it("shelves the project from the menu, and then offers to move it back", async () => {
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue({ climb: testClimb(), photos: [], entries: [] });
+    vi.mocked(climbService.updateProjectStatus).mockResolvedValue(testClimb({ projectStatus: "shelved" }));
+    renderPage();
+
+    await openMenu();
+    fireEvent.click(screen.getByRole("button", { name: "Shelve" }));
+
+    expect(await screen.findByText("Shelved project")).toBeInTheDocument();
+    expect(climbService.updateProjectStatus).toHaveBeenCalledWith(1, "shelved");
+    await openMenu();
+    expect(screen.getByRole("button", { name: "Move to ongoing" })).toBeInTheDocument();
+  });
+
+  it("can't be deleted while a photo is uploading", async () => {
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue({ climb: testClimb(), photos: [], entries: [] });
+    let finishUpload = () => {};
+    vi.mocked(photoService.addClimbPhoto).mockImplementation(
+      () => new Promise((resolve) => (finishUpload = () => resolve(testPhoto()))),
+    );
+    renderPage();
+
+    pickPhotos(await screen.findByLabelText("Choose photos"), "a.jpg");
+    await waitFor(() => expect(photoService.addClimbPhoto).toHaveBeenCalled());
+    await openMenu();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+
+    finishUpload();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Delete" })).toBeEnabled());
+  });
+
+  it("stays on the page the user went to while the project was being deleted", async () => {
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue({ climb: testClimb(), photos: [], entries: [] });
+    let finishDelete = () => {};
+    vi.mocked(climbService.deleteProject).mockImplementation(
+      () => new Promise((resolve) => (finishDelete = resolve)),
+    );
+    renderPage();
+    await openMenu();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+
+    fireEvent.click(screen.getByRole("link", { name: "session" }));
+    expect(screen.getByText("All sessions list")).toBeInTheDocument();
+    const saved = vi.fn();
+    void waitForSaves().then(saved);
+    await act(async () => {});
+    expect(saved).not.toHaveBeenCalled(); // lists of climbs wait for the delete
+    await act(async () => finishDelete());
+    await waitFor(() => expect(saved).toHaveBeenCalled());
+
+    expect(screen.getByText("All sessions list")).toBeInTheDocument();
+  });
+
+  it("can't be edited once it is no longer a project", async () => {
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue({
+      climb: testClimb({ isProject: false, projectStatus: null }),
+      photos: [testPhoto()],
+      entries: [testEntry(5, ["Crux"])],
+    });
+    renderPage();
+
+    expect(await screen.findByText("Crux")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Choose photos")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete photo" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Options for/ })).not.toBeInTheDocument();
   });
 
   it("shows an error when the project can't be loaded", async () => {

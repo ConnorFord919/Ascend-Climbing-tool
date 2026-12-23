@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { climbUploadsKey } from "../../hooks/usePhotoUploads";
 import * as photoService from "../../services/photoService";
 import type { Photo } from "../../types/photo";
 import ConfirmDialog from "../ConfirmDialog";
@@ -66,7 +67,7 @@ function ClimbPhotos({ climbId, initial, canEdit }: ClimbPhotosProps) {
       {canEdit && (
         <div className="flex flex-wrap items-center gap-2">
           <AddPhotoButton
-            uploadsKey={`climb.${climbId}`}
+            uploadsKey={climbUploadsKey(climbId)}
             upload={(photo, uploadId) => photoService.addClimbPhoto(climbId, photo, uploadId)}
             onAdded={show}
             className="rounded border border-dashed border-charcoal-brown-300 px-3 py-1 text-sm text-charcoal-brown-600"

@@ -7,14 +7,17 @@ interface ClimbLinkProps {
   to: string;
   badge?: ReactNode; // beside the name
   detail?: ReactNode; // below the discipline and location
+  action?: ReactNode; // a small button at the right-hand end, which isn't part of the link
 }
 
 // One climb in a list, linking to its own page.
-function ClimbLink({ climb, to, badge, detail }: ClimbLinkProps) {
-  return (
+function ClimbLink({ climb, to, badge, detail, action }: ClimbLinkProps) {
+  const link = (
     <Link
       to={to}
-      className="flex items-center justify-between gap-4 rounded-lg border border-charcoal-brown-200 bg-white px-4 py-3 shadow-sm hover:border-periwinkle-400"
+      className={`flex items-center justify-between gap-4 rounded-lg border border-charcoal-brown-200 bg-white py-3 pl-4 shadow-sm hover:border-periwinkle-400 ${
+        action ? "h-full pr-14" : "pr-4"
+      }`}
     >
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
@@ -29,6 +32,16 @@ function ClimbLink({ climb, to, badge, detail }: ClimbLinkProps) {
       </div>
       <span className="shrink-0 font-semibold">{climb.gradeRaw}</span>
     </Link>
+  );
+  if (!action) {
+    return link;
+  }
+
+  return (
+    <div className="relative h-full">
+      {link}
+      <div className="absolute inset-y-0 right-3 flex items-center">{action}</div>
+    </div>
   );
 }
 

@@ -39,10 +39,10 @@ describe("climbService", () => {
   });
 
   it("updates a project's status", async () => {
-    vi.mocked(apiClient.put).mockResolvedValue({ data: testClimb({ projectStatus: "sent" }) });
+    vi.mocked(apiClient.put).mockResolvedValue({ data: testClimb({ projectStatus: "shelved" }) });
 
-    await expect(updateProjectStatus(1, "sent")).resolves.toMatchObject({ projectStatus: "sent" });
-    expect(apiClient.put).toHaveBeenCalledWith("/climbs/1/project-status", { projectStatus: "sent" });
+    await expect(updateProjectStatus(1, "shelved")).resolves.toMatchObject({ projectStatus: "shelved" });
+    expect(apiClient.put).toHaveBeenCalledWith("/climbs/1/project-status", { projectStatus: "shelved" });
   });
 
   it("posts a new climb and returns the saved one", async () => {

@@ -118,6 +118,41 @@ public class ClimbService : IClimbService
         return climb.ToResponse();
     }
 
+    public async Task DeleteProjectAsync(int userId, int climbId)
+    {
+        await _db.EnsureUserExistsAsync(userId);
+
+        var climb = await _db.Climbs.FirstOrDefaultAsync(c => c.Id == climbId && c.UserId == userId)
+            ?? throw new NotFoundException("Climb");
+        if (!climb.IsProject)
+        {
+            throw new NotAProjectException();
+        }
+
+        var sessionClimbs = await _db.SessionClimbs.Where(sc => sc.ClimbId == climbId).ToListAsync();
+        if (!sessionClimbs.Any(sc => sc.Sent))
+        {
+            var photos = await _db.Media.Where(m => m.ClimbId == climbId).ToListAsync();
+            foreach (var photo in photos)
+            {
+                photo.ClimbId = null; // unused now, so cleanup deletes it and its files
+            }
+        }
+
+        if (sessionClimbs.Count == 0)
+        {
+            _db.Climbs.Remove(climb);
+        }
+        else
+        {
+            climb.IsProject = false;
+            climb.ProjectStatus = null;
+            climb.UpdatedAt = DateTime.UtcNow;
+        }
+
+        await _db.SaveChangesAsync();
+    }
+
     public async Task<PhotoResponse> AddPhotoAsync(int userId, int climbId, UploadPhotoRequest request)
     {
         await _db.EnsureUserExistsAsync(userId);

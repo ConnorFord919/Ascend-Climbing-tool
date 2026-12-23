@@ -64,10 +64,28 @@ builder.Services
         };
     });
 
-// Photo files, kept in a folder next to the code (git-ignored) for now.
+// Photo files: in Cloudflare R2, or in a git-ignored folder next to the code. The local
+// storage is always registered, because MediaFilesController needs it.
 builder.Services.AddSingleton(new LocalMediaStorage(
     Path.Combine(builder.Environment.ContentRootPath, "media"), jwtKey, TimeProvider.System));
-builder.Services.AddSingleton<IMediaStorage>(services => services.GetRequiredService<LocalMediaStorage>());
+var mediaProvider = builder.Configuration["Media:Provider"];
+switch (mediaProvider)
+{
+    case "R2":
+        var r2Options = builder.Configuration.GetSection("Media:R2").Get<R2Options>() ?? new R2Options();
+        r2Options.EnsureComplete();
+        builder.Services.AddSingleton(r2Options);
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddHttpClient<IMediaStorage, R2MediaStorage>(client =>
+            client.Timeout = TimeSpan.FromSeconds(30));
+        break;
+    case "Local":
+        builder.Services.AddSingleton<IMediaStorage>(services => services.GetRequiredService<LocalMediaStorage>());
+        break;
+    default:
+        throw new InvalidOperationException($"Media:Provider must be R2 or Local, not \"{mediaProvider}\".");
+}
+
 builder.Services.AddSingleton<IPhotoProcessor, PhotoProcessor>();
 builder.Services.AddScoped<IMediaService, MediaService>();
 builder.Services.AddHostedService<MediaCleanupService>();

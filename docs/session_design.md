@@ -153,7 +153,7 @@ maxVideosPerClimbPerSession: 2 # general notes: 2 per session
 maxVideoUploadMB: 500
 maxPhotoUploadMB: 20
 Photos as built (slice 5)
-Photos don't use the upload flow below, which is for video. The browser shrinks a photo first, so it goes to the API in one ordinary request and is processed there: no presigned upload, pending status or queue, and the original is never stored. Files are in backend/media/ until R2 is added behind IMediaStorage, which must happen (or a persistent disk) before deployment. Existing files move to R2 under the same keys.
+Photos don't use the upload flow below, which is for video. The browser shrinks a photo first, so it goes to the API in one ordinary request and is processed there: no presigned upload, pending status or queue, and the original is never stored. Files are in a private R2 bucket, or in backend/media/ when Media:Provider is Local.
 Limits: 20 MB for the file picked, 5 MB and 16 megapixels for what reaches the API. There is no limit on the number of photos yet; a per-user storage cap is needed before public sign-ups.
 
 Upload flow (video)

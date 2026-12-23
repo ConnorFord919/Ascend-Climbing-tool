@@ -7,10 +7,6 @@ namespace Ascend.Api.Services;
 // Keeps files in a folder on this machine, served by MediaFilesController.
 public class LocalMediaStorage : IMediaStorage
 {
-    // Links are the same for everyone asking within one window, even after a restart.
-    private static readonly long WindowSeconds = (long)TimeSpan.FromHours(12).TotalSeconds;
-    private static readonly long LifetimeSeconds = (long)TimeSpan.FromHours(24).TotalSeconds;
-
     private readonly string _folder;
     private readonly byte[] _signingKey;
     private readonly TimeProvider _time;
@@ -61,8 +57,7 @@ public class LocalMediaStorage : IMediaStorage
 
     public string GetUrl(string key)
     {
-        var now = _time.GetUtcNow().ToUnixTimeSeconds();
-        var expires = now - (now % WindowSeconds) + LifetimeSeconds;
+        var expires = MediaLinkWindow.StartOf(_time.GetUtcNow()).ToUnixTimeSeconds() + MediaLinkWindow.LifetimeSeconds;
         return $"/api/media-files/{key}?expires={expires}&signature={Sign(key, expires)}";
     }
 

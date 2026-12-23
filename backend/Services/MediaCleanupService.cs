@@ -27,7 +27,7 @@ public class MediaCleanupService : BackgroundService
                 await using var scope = _scopes.CreateAsyncScope();
                 await scope.ServiceProvider.GetRequiredService<IMediaService>().DeleteUnusedAsync(stoppingToken);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
                 // Letting it escape would stop the whole app.
                 _logger.LogError(ex, "Media cleanup failed; will retry on the next run.");

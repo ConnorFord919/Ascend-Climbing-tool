@@ -300,8 +300,10 @@ public sealed class PhotoTests : IDisposable
         Assert.Equal(4, _media.Storage.Files.Count);
     }
 
-    [Fact]
-    public async Task Cleanup_KeepsAPhotoWhoseFilesCannotBeDeletedAndCarriesOn()
+    [Theory]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(TaskCanceledException))] // what HttpClient throws when a request times out
+    public async Task Cleanup_KeepsAPhotoWhoseFilesCannotBeDeletedAndCarriesOn(Type failure)
     {
         var userId = await AddUserAsync("alice");
         var (sessionId, _) = await AddSessionAsync(userId);
@@ -318,7 +320,7 @@ public sealed class PhotoTests : IDisposable
         {
             if (key == stuck.StorageKey)
             {
-                throw new IOException("In use");
+                throw (Exception)Activator.CreateInstance(failure)!;
             }
         };
         await CleanUpAsync();

@@ -66,7 +66,8 @@ public class MediaService : IMediaService
                 await _storage.DeleteAsync(media.ThumbnailKey);
                 await unusedMedia.Where(m => m.Id == media.Id).ExecuteDeleteAsync(cancellationToken);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            // Not "is not OperationCanceledException": a storage request that times out throws that too.
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
                 _logger.LogError(ex, "Could not delete unused media {MediaId}; will retry on the next run.", media.Id);
             }

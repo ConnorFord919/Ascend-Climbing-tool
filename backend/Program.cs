@@ -24,6 +24,9 @@ builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAccountService, AccountService>();
+builder.Services.AddScoped<ILocationService, LocationService>();
+builder.Services.AddScoped<IClimbService, ClimbService>();
+builder.Services.AddScoped<ISessionService, SessionService>();
 
 // JWT validation. The signing key is a secret, so it is NOT in appsettings.json:
 // in development it comes from user-secrets (see CLAUDE.md). Fail at startup,
@@ -60,6 +63,14 @@ builder.Services
             NameClaimType = JwtRegisteredClaimNames.UniqueName,
         };
     });
+
+// Photo files, kept in a folder next to the code (git-ignored) for now.
+builder.Services.AddSingleton(new LocalMediaStorage(
+    Path.Combine(builder.Environment.ContentRootPath, "media"), jwtKey, TimeProvider.System));
+builder.Services.AddSingleton<IMediaStorage>(services => services.GetRequiredService<LocalMediaStorage>());
+builder.Services.AddSingleton<IPhotoProcessor, PhotoProcessor>();
+builder.Services.AddScoped<IMediaService, MediaService>();
+builder.Services.AddHostedService<MediaCleanupService>();
 
 // The React dev server runs on a different origin, so the browser needs CORS
 // permission to call this API. Origins come from config, not code.

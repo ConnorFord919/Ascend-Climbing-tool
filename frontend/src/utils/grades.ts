@@ -3,8 +3,8 @@ import type { BoulderGradeSystem, SportGradeSystem } from "../types/account";
 // Grade conversion, easiest first. Conversions are approximate: published charts
 // disagree by a grade here and there.
 //
-// `yds` and `font` are the canonical values stored by the backend, and must match
-// backend/Validation/GradeScales.cs. Each is the finer scale of its table, so one
+// Every column must match its scale in backend/Validation/GradeScales.cs. `yds` and
+// `font` are the canonical values stored for profile sends. Each is the finer scale of its table, so one
 // French, Ewbank or V grade can cover two rows.
 const SPORT_GRADES: Record<SportGradeSystem, string>[] = [
   { yds: "5.4", french: "4a", ewbank: "12" },

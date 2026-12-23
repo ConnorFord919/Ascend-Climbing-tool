@@ -12,14 +12,23 @@ function Header() {
   if (isLoading) {
     authArea = <span className="text-sm text-charcoal-brown-600">Checking session…</span>;
   } else if (user) {
-    authArea = <UserMenu username={user.username} onLogout={logout} />;
+    authArea = (
+      <>
+        <NavLink to="/sessions" className={navLinkClass}>
+          Sessions
+        </NavLink>
+        <NavLink to="/projects" className={navLinkClass}>
+          Projects
+        </NavLink>
+        <NavLink to="/logbook" className={navLinkClass}>
+          Logbook
+        </NavLink>
+        <UserMenu username={user.username} onLogout={logout} />
+      </>
+    );
   } else {
     authArea = (
       <>
-        <span className="flex items-center gap-2 text-sm text-charcoal-brown-600">
-          <span className="size-2.5 rounded-full bg-charcoal-brown-400" aria-hidden="true" />
-          Not signed in
-        </span>
         <NavLink to="/login" className={navLinkClass}>
           Log in
         </NavLink>
@@ -31,11 +40,11 @@ function Header() {
   }
 
   return (
-    <header className="flex items-center justify-between gap-4 border-b border-charcoal-brown-200 bg-white px-6 py-3">
+    <header className="flex flex-wrap items-center justify-between gap-4 border-b border-charcoal-brown-200 bg-white px-6 py-3">
       <Link to="/" className="text-xl font-bold text-amethyst-700">
         Ascend
       </Link>
-      <nav className="flex items-center gap-4">{authArea}</nav>
+      <nav className="flex flex-wrap items-center gap-4">{authArea}</nav>
     </header>
   );
 }

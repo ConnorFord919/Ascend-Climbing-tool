@@ -2,7 +2,7 @@ import { useState } from "react";
 import { EMAIL_RULES, USERNAME_RULES } from "../../config";
 import type { Identity, UpdateIdentityRequest } from "../../types/account";
 import SettingsCard from "./SettingsCard";
-import { inputClass, labelClass } from "./styles";
+import { inputClass, labelClass } from "../formStyles";
 
 interface IdentityFormProps {
   identity: Identity;

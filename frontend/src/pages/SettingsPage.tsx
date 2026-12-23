@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navigate, NavLink, useParams } from "react-router";
 import IdentityForm from "../components/settings/IdentityForm";
+import LocationsSection from "../components/settings/LocationsSection";
 import PreferencesForm from "../components/settings/PreferencesForm";
 import ProfileForm from "../components/settings/ProfileForm";
 import { SETTINGS_SECTIONS } from "../components/settings/sections";
@@ -68,7 +69,7 @@ function SettingsPage() {
     <div className="flex flex-col gap-6 md:flex-row md:items-start">
       <nav
         aria-label="Settings"
-        className="flex justify-center gap-1 rounded-2xl border border-charcoal-brown-200 bg-white p-3 shadow-sm md:w-48 md:shrink-0 md:flex-col"
+        className="flex flex-wrap justify-center gap-1 rounded-2xl border border-charcoal-brown-200 bg-white p-3 shadow-sm md:w-48 md:shrink-0 md:flex-col"
       >
         {SETTINGS_SECTIONS.map(({ id, label, path }) => (
           <NavLink key={id} to={path} className={sectionLinkClass}>
@@ -83,7 +84,7 @@ function SettingsPage() {
             {error}
           </p>
         )}
-        {!account && !error && <p className="text-charcoal-brown-600">Loading your account…</p>}
+        {!account && !error && section !== "locations" && <p className="text-charcoal-brown-600">Loading your account…</p>}
         {/* Every form stays mounted and the others are hidden, so unsaved edits survive changing section. */}
         {account && (
           <>
@@ -98,6 +99,8 @@ function SettingsPage() {
             </div>
           </>
         )}
+        {/* Has no unsaved edits to keep, so it only loads when opened. */}
+        {section === "locations" && <LocationsSection />}
       </div>
     </div>
   );

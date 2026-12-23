@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { UnitSystem } from "../../types/account";
 import { cmToFeetInches, feetInchesToCm, INCHES_PER_FOOT } from "../../utils/units";
-import { inputClass, labelClass } from "./styles";
+import { inputClass, labelClass } from "../formStyles";
 
 interface LengthFieldProps {
   label: string;

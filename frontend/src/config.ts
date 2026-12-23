@@ -1,5 +1,6 @@
 // Leaf module: imports nothing from the app, so nothing can form an import cycle through it.
-export const API_BASE_URL = "http://localhost:5000/api";
+// VITE_API_BASE_URL is set only by `npm run dev:phone` (see vite.config.ts).
+export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:5000/api";
 
 // Validation limits. Keep in sync with backend/Validation/ValidationRules.cs: the
 // backend is the authority, these only give the user instant feedback.
@@ -9,3 +10,24 @@ export const EMAIL_RULES = { maxLength: 254 } as const;
 export const HEIGHT_CM_RULES = { min: 50, max: 280 } as const;
 export const WINGSPAN_CM_RULES = { min: 50, max: 300 } as const;
 export const CLIMBING_SINCE_MIN_YEAR = 1900;
+export const LOCATION_NAME_RULES = { maxLength: 100 } as const;
+export const CLIMB_NAME_RULES = { maxLength: 100 } as const;
+export const SESSION_TITLE_RULES = { maxLength: 100 } as const;
+export const ATTEMPTS_RULES = { max: 999 } as const;
+export const HIGH_POINT_RULES = { maxLength: 200 } as const;
+export const BLOCK_TEXT_RULES = { maxLength: 10_000 } as const;
+export const PHOTO_RULES = {
+  // Exactly these: given them, iPhones convert their HEIC photos to JPEG.
+  accept: "image/jpeg,image/png,image/webp",
+  // The file as picked. Only checked here, because it is shrunk before uploading.
+  maxFileBytes: 20 * 1024 * 1024,
+  maxSide: 2048,
+  // What the server accepts (PhotoUploadMaxBytes).
+  maxUploadBytes: 5 * 1024 * 1024,
+} as const;
+
+// Gives up on a stalled photo upload, which other pages may be waiting for. The user can retry.
+export const PHOTO_UPLOAD_TIMEOUT_MS = 60_000;
+
+// How long after the last change the session editor saves.
+export const AUTOSAVE_DELAY_MS = 800;

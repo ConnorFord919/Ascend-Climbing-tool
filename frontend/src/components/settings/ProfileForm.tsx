@@ -6,7 +6,7 @@ import { boulderGradeOptions, sportGradeOptions, type GradeOption } from "../../
 import Toggle from "../Toggle";
 import LengthInput from "./LengthInput";
 import SettingsCard from "./SettingsCard";
-import { inputClass, labelClass } from "./styles";
+import { inputClass, labelClass } from "../formStyles";
 
 interface GradeSelectProps {
   label: string;

@@ -194,16 +194,16 @@ public sealed class ClimbServiceTests : IDisposable
         var bob = await AddUserAsync("bob");
         var project = await CallAsync(s => s.CreateClimbAsync(alice, Request("Project")));
         var other = await CallAsync(s => s.CreateClimbAsync(alice, Request("Warm-up", isProject: false)));
-        var sent = new UpdateProjectStatusRequest { ProjectStatus = ProjectStatus.Sent };
+        var shelved = new UpdateProjectStatusRequest { ProjectStatus = ProjectStatus.Shelved };
 
-        await CallAsync(s => s.UpdateProjectStatusAsync(alice, project.Id, sent));
+        await CallAsync(s => s.UpdateProjectStatusAsync(alice, project.Id, shelved));
 
         var saved = Assert.Single(await CallAsync(s => s.GetClimbsAsync(alice, isProject: true)));
-        Assert.Equal(ProjectStatus.Sent, saved.ProjectStatus);
+        Assert.Equal(ProjectStatus.Shelved, saved.ProjectStatus);
         await Assert.ThrowsAsync<NotAProjectException>(
-            () => CallAsync(s => s.UpdateProjectStatusAsync(alice, other.Id, sent)));
+            () => CallAsync(s => s.UpdateProjectStatusAsync(alice, other.Id, shelved)));
         await Assert.ThrowsAsync<NotFoundException>(
-            () => CallAsync(s => s.UpdateProjectStatusAsync(bob, project.Id, sent)));
+            () => CallAsync(s => s.UpdateProjectStatusAsync(bob, project.Id, shelved)));
     }
 
     [Fact]

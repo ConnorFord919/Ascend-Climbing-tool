@@ -54,7 +54,7 @@ public class ClimbsControllerTests
     }
 
     [Fact]
-    public async Task UpdateProjectStatus_NotAProject_Returns409()
+    public async Task ProjectActions_NotAProject_Return409()
     {
         var controller = CreateController(
             new NotAProjectException(), new Claim(JwtRegisteredClaimNames.Sub, "1"));
@@ -62,6 +62,9 @@ public class ClimbsControllerTests
         var result = await controller.UpdateProjectStatus(1, new UpdateProjectStatusRequest());
 
         Assert.Equal(StatusCodes.Status409Conflict, Assert.IsType<ObjectResult>(result.Result).StatusCode);
+
+        var deleted = await controller.DeleteProject(1);
+        Assert.Equal(StatusCodes.Status409Conflict, Assert.IsType<ObjectResult>(deleted).StatusCode);
     }
 
     [Fact]

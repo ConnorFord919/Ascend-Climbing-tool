@@ -5,6 +5,8 @@ import type { BoulderGradeSystem, SportGradeSystem } from "./account";
 export type Discipline = "boulder" | "route";
 export type GradeSystem = BoulderGradeSystem | SportGradeSystem;
 export type ProjectStatus = "active" | "sent" | "shelved";
+// What a user can set directly; only a send in a session leads to "sent".
+export type SettableProjectStatus = Exclude<ProjectStatus, "sent">;
 
 export interface Climb {
   id: number;

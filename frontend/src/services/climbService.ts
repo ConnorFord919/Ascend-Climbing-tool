@@ -1,6 +1,6 @@
 import { apiClient } from "./apiClient";
 import { toError } from "./apiError";
-import type { Climb, CreateClimbRequest, LogbookEntry, ProjectStatus } from "../types/climb";
+import type { Climb, CreateClimbRequest, LogbookEntry, SettableProjectStatus } from "../types/climb";
 import type { ClimbTimeline } from "../types/session";
 
 // All of these rely on the request interceptor to send the stored token.
@@ -53,11 +53,23 @@ export async function createClimb(request: CreateClimbRequest): Promise<Climb> {
   }
 }
 
-export async function updateProjectStatus(climbId: number, projectStatus: ProjectStatus): Promise<Climb> {
+export async function updateProjectStatus(
+  climbId: number,
+  projectStatus: SettableProjectStatus,
+): Promise<Climb> {
   try {
     const { data } = await apiClient.put<Climb>(`/climbs/${climbId}/project-status`, { projectStatus });
     return data;
   } catch (error) {
     throw toError(error, "Could not update the project.");
+  }
+}
+
+// The climb itself stays if it is in any session, but no longer as a project.
+export async function deleteProject(climbId: number): Promise<void> {
+  try {
+    await apiClient.delete(`/climbs/${climbId}/project`);
+  } catch (error) {
+    throw toError(error, "Could not delete the project.");
   }
 }

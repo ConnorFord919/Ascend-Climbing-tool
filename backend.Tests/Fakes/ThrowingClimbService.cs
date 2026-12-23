@@ -25,6 +25,8 @@ public class ThrowingClimbService : IClimbService
 
     public Task<ClimbResponse> UpdateProjectStatusAsync(int userId, int climbId, UpdateProjectStatusRequest request) => throw _exception;
 
+    public Task DeleteProjectAsync(int userId, int climbId) => throw _exception;
+
     public Task<PhotoResponse> AddPhotoAsync(int userId, int climbId, UploadPhotoRequest request) => throw _exception;
 
     public Task DeletePhotoAsync(int userId, int climbId, int photoId) => throw _exception;

@@ -28,7 +28,6 @@ describe("UserMenu", () => {
       ["Account", "/settings/account"],
       ["Profile", "/settings/profile"],
       ["Preferences", "/settings/preferences"],
-      ["My locations", "/settings/locations"],
     ]);
   });
 

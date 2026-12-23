@@ -282,7 +282,7 @@ describe("SessionPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "+ Add climb" }));
     const dialog = within(screen.getByRole("dialog"));
     expect(dialog.queryByRole("button", { name: /The Slab/ })).not.toBeInTheDocument();
-    fireEvent.click(within(dialog.getByRole("list", { name: "Active projects" })).getByRole("button", { name: /Dyno/ }));
+    fireEvent.click(within(dialog.getByRole("list", { name: "Ongoing projects" })).getByRole("button", { name: /Dyno/ }));
 
     expect(await screen.findByRole("region", { name: "Dyno" })).toBeInTheDocument();
     expect(sessionService.addSessionClimb).toHaveBeenCalledWith(5, { climbId: 3 });

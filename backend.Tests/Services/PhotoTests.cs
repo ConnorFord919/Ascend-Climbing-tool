@@ -277,6 +277,65 @@ public sealed class PhotoTests : IDisposable
         await Assert.ThrowsAsync<SqliteException>(() => db.Climbs.Where(c => c.Id == climb.Id).ExecuteDeleteAsync());
     }
 
+    private async Task DeleteProjectAsync(int userId, int climbId)
+    {
+        using var db = _testDb.CreateContext();
+        await _media.CreateClimbService(db).DeleteProjectAsync(userId, climbId);
+    }
+
+    [Fact]
+    public async Task DeleteProject_InNoSession_DeletesTheClimbAndDetachesItsPhotos()
+    {
+        var userId = await AddUserAsync("alice");
+        var climb = await ClimbsAsync(s => s.CreateClimbAsync(userId, new CreateClimbRequest
+        {
+            Name = "Unused",
+            Discipline = Discipline.Boulder,
+            GradeSystem = GradeSystem.VScale,
+            GradeRaw = "V3",
+            IsProject = true,
+        }));
+        await ClimbsAsync(s => s.AddPhotoAsync(userId, climb.Id, TestMedia.Upload()));
+
+        await DeleteProjectAsync(userId, climb.Id);
+
+        Assert.Empty(await ClimbsAsync(s => s.GetClimbsAsync(userId, null)));
+        Assert.Null(Assert.Single(await SavedMediaAsync()).ClimbId);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeleteProject_InASession_KeepsTheClimbAndNotes_AndPhotosOnlyIfSent(bool sent)
+    {
+        var userId = await AddUserAsync("alice");
+        var (sessionId, entry) = await AddSessionAsync(userId);
+        var climbId = entry.Climb.Id;
+        await SessionsAsync(s => s.UpdateSessionClimbAsync(
+            userId, entry.Id, new UpdateSessionClimbRequest { Attempts = 1, Sent = sent }));
+        await SessionsAsync(s => s.AddPhotoAsync(userId, sessionId, TestMedia.Upload(entry.Id)));
+        await ClimbsAsync(s => s.AddPhotoAsync(userId, climbId, TestMedia.Upload()));
+
+        await DeleteProjectAsync(userId, climbId);
+
+        var timeline = await ClimbsAsync(s => s.GetTimelineAsync(userId, climbId));
+        Assert.Equal((false, null), (timeline.Climb.IsProject, timeline.Climb.ProjectStatus));
+        Assert.Equal(sent ? 1 : 0, timeline.Photos.Count);
+        Assert.NotNull(Assert.Single(timeline.Entries).Blocks[^1].Photo);
+        Assert.Equal(sent ? 1 : 0, (await ClimbsAsync(s => s.GetLogbookAsync(userId))).Count);
+        await Assert.ThrowsAsync<NotAProjectException>(() => DeleteProjectAsync(userId, climbId));
+    }
+
+    [Fact]
+    public async Task DeleteProject_OfAnotherUser_IsNotFound()
+    {
+        var alice = await AddUserAsync("alice");
+        var bob = await AddUserAsync("bob");
+        var climbId = (await AddSessionAsync(alice)).Entry.Climb.Id;
+
+        await Assert.ThrowsAsync<NotFoundException>(() => DeleteProjectAsync(bob, climbId));
+    }
+
     [Fact]
     public async Task Cleanup_DeletesOnlyOldPhotosThatNothingUses()
     {

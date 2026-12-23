@@ -3,12 +3,14 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAuth } from "../context/AuthContext";
 import * as accountService from "../services/accountService";
+import * as locationService from "../services/locationService";
 import { testAccount } from "../test/account";
 import { authValue } from "../test/authValue";
 import SettingsPage from "./SettingsPage";
 
 vi.mock("../context/AuthContext", () => ({ useAuth: vi.fn() }));
 vi.mock("../services/accountService");
+vi.mock("../services/locationService");
 
 const updateUser = vi.fn();
 
@@ -41,6 +43,7 @@ describe("SettingsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(useAuth).mockReturnValue(authValue({ updateUser }));
+    vi.mocked(locationService.getLocations).mockResolvedValue([{ id: 1, name: "Castle Hill" }]);
   });
 
   it("shows the loaded account in the preferred grades and units", async () => {
@@ -72,6 +75,18 @@ describe("SettingsPage", () => {
     open("Account");
     expect(screen.getAllByRole("form")).toHaveLength(1);
     expect(screen.getByLabelText(/^Email/)).toHaveValue("draft@example.com");
+  });
+
+  it("lists the user's locations on the profile section only", async () => {
+    await renderLoaded();
+    expect(locationService.getLocations).not.toHaveBeenCalled();
+
+    open("Profile");
+    const locations = within(screen.getByRole("region", { name: "My locations" }));
+    expect(await locations.findByText("Castle Hill")).toBeInTheDocument();
+
+    open("Account");
+    expect(screen.queryByText("My locations")).not.toBeInTheDocument();
   });
 
   it("recalculates the ape index while typing, and needs both measurements", async () => {

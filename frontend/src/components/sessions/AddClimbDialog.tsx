@@ -88,7 +88,7 @@ function AddClimbDialog({ climbs, preferences, onAdd, onClose }: AddClimbDialogP
   const matches = climbs.filter((climb) =>
     `${climb.name} ${climb.locationName ?? ""}`.toLowerCase().includes(query),
   );
-  const isActiveProject = (climb: Climb) => climb.projectStatus === "active";
+  const isOngoingProject = (climb: Climb) => climb.projectStatus === "active";
 
   return (
     <Dialog label="Add a climb" onClose={onClose}>
@@ -109,8 +109,8 @@ function AddClimbDialog({ climbs, preferences, onAdd, onClose }: AddClimbDialogP
             className={inputClass}
           />
           <div className="flex max-h-72 flex-col gap-3 overflow-y-auto">
-            <ClimbGroup title="Active projects" climbs={matches.filter(isActiveProject)} onPick={pick} />
-            <ClimbGroup title="Other climbs" climbs={matches.filter((climb) => !isActiveProject(climb))} onPick={pick} />
+            <ClimbGroup title="Ongoing projects" climbs={matches.filter(isOngoingProject)} onPick={pick} />
+            <ClimbGroup title="Other climbs" climbs={matches.filter((climb) => !isOngoingProject(climb))} onPick={pick} />
             {matches.length === 0 && <p className="text-charcoal-brown-600">No climbs match.</p>}
           </div>
           <button

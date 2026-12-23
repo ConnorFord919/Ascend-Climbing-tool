@@ -2,6 +2,7 @@ import { useState } from "react";
 import { BLOCK_TEXT_RULES } from "../../config";
 import { useAutosave } from "../../hooks/useAutosave";
 import type { Block, SaveBlockRequest } from "../../types/session";
+import AutoGrowTextarea from "../AutoGrowTextarea";
 import ConfirmDialog from "../ConfirmDialog";
 import PhotoThumbnail from "../photos/PhotoThumbnail";
 import SaveIndicator from "./SaveIndicator";
@@ -55,13 +56,21 @@ function BlockEditor({ block, sections, autoFocus, onSave, onDelete }: BlockEdit
   }
 
   return (
-    <div className="group">
+    // One highlight around the whole block, so it's clear what belongs together. Photos are
+    // always shaded, to set their captions apart from the notes around them.
+    <div
+      className={`rounded-lg p-1 has-[textarea:focus]:ring-2 has-[textarea:focus]:ring-periwinkle-300 ${
+        isPhoto
+          ? "border border-charcoal-brown-200 bg-charcoal-brown-50 hover:bg-charcoal-brown-100"
+          : "border border-transparent hover:bg-charcoal-brown-50"
+      }`}
+    >
       {isPhoto && (
         <div className="px-2 pt-1">
           <PhotoThumbnail photo={block.photo} caption={draft.text} />
         </div>
       )}
-      <textarea
+      <AutoGrowTextarea
         aria-label={isPhoto ? "Caption" : "Note"}
         placeholder={isPhoto ? "Add a caption…" : "Write something…"}
         value={draft.text}
@@ -70,8 +79,8 @@ function BlockEditor({ block, sections, autoFocus, onSave, onDelete }: BlockEdit
         readOnly={isMoving}
         autoFocus={autoFocus}
         maxLength={BLOCK_TEXT_RULES.maxLength}
-        rows={isPhoto ? 1 : 2}
-        className={`${isPhoto ? "min-h-8" : "min-h-16"} field-sizing-content w-full resize-y rounded px-2 py-1 leading-relaxed placeholder:text-charcoal-brown-400 hover:bg-charcoal-brown-50 focus:bg-white focus:ring-2 focus:ring-periwinkle-200 focus:outline-none`}
+        // The ring around the block shows the focus instead.
+        className={`${isPhoto ? "min-h-8" : "min-h-16"} bg-transparent placeholder:text-charcoal-brown-500 focus:outline-none`}
       />
       <div className="flex min-h-6 flex-wrap items-center justify-end gap-3 px-2 text-sm text-charcoal-brown-600">
         <span className="mr-auto">

@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
 import { waitForSaves } from "../../hooks/useAutosave";
 import * as climbService from "../../services/climbService";
+import type { Climb } from "../../types/climb";
 import type { ClimbTimeline } from "../../types/session";
 import { formatDate } from "../../utils/dates";
 import ClimbPhotos from "./ClimbPhotos";
 import ProjectBadge from "./ProjectBadge";
+import ProjectMenu from "./ProjectMenu";
 import TimelineEntry from "./TimelineEntry";
 
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
@@ -15,13 +17,13 @@ interface ClimbHistoryProps {
   backLabel: string;
   // Ends with a card saying when the climb was first sent, with its totals.
   showSendDate?: boolean;
-  // Lets photos of the climb be added and deleted, not just seen.
-  canEditPhotos?: boolean;
+  // Lets photos of the climb be added and deleted, and the project itself be shelved, reopened or deleted.
+  canEdit?: boolean;
 }
 
 // The climb in the URL, its photos and everything noted about it, session by session.
 // Notes are read-only here: they are edited in the session they belong to.
-function ClimbHistory({ backTo, backLabel, showSendDate = false, canEditPhotos = false }: ClimbHistoryProps) {
+function ClimbHistory({ backTo, backLabel, showSendDate = false, canEdit = false }: ClimbHistoryProps) {
   const climbId = Number(useParams().id);
   const [timeline, setTimeline] = useState<ClimbTimeline | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +49,10 @@ function ClimbHistory({ backTo, backLabel, showSendDate = false, canEditPhotos =
     };
   }, [climbId]);
 
+  function updateClimb(climb: Climb) {
+    setTimeline((current) => (current?.climb.id === climb.id ? { ...current, climb } : current));
+  }
+
   // Ignore a timeline still showing from the previous URL.
   const loaded = !error && timeline?.climb.id === climbId ? timeline : null;
 
@@ -61,7 +67,15 @@ function ClimbHistory({ backTo, backLabel, showSendDate = false, canEditPhotos =
         </p>
       )}
       {!loaded && !error && <p className="text-charcoal-brown-600">Loading the climb…</p>}
-      {loaded && <Timeline timeline={loaded} showSendDate={showSendDate} canEditPhotos={canEditPhotos} />}
+      {loaded && (
+        <Timeline
+          key={loaded.climb.id}
+          timeline={loaded}
+          showSendDate={showSendDate}
+          canEdit={canEdit}
+          onClimbChanged={updateClimb}
+        />
+      )}
     </section>
   );
 }
@@ -69,10 +83,29 @@ function ClimbHistory({ backTo, backLabel, showSendDate = false, canEditPhotos =
 interface TimelineProps {
   timeline: ClimbTimeline;
   showSendDate: boolean;
-  canEditPhotos: boolean;
+  canEdit: boolean;
+  onClimbChanged: (climb: Climb) => void;
 }
 
-function Timeline({ timeline: { climb, photos, entries }, showSendDate, canEditPhotos }: TimelineProps) {
+function Timeline({ timeline, showSendDate, canEdit, onClimbChanged }: TimelineProps) {
+  const navigate = useNavigate();
+  const [error, setError] = useState<string | null>(null);
+  const isMounted = useRef(false);
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+
+  function handleDeleted() {
+    // The user may have gone to another page while waiting; leave them there.
+    if (isMounted.current) {
+      void navigate("/projects", { replace: true });
+    }
+  }
+
+  const { climb, photos, entries } = timeline;
   // Entries are oldest first, so this is the first send; later ones are repeats.
   const firstSend = entries.find((entry) => entry.sent);
   const attempts = entries.reduce((total, entry) => total + entry.attempts, 0);
@@ -81,19 +114,37 @@ function Timeline({ timeline: { climb, photos, entries }, showSendDate, canEditP
   return (
     <>
       <div className="mb-8">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="min-w-0 text-3xl font-bold wrap-break-word">{climb.name}</h1>
-          <span className="text-xl font-semibold text-charcoal-brown-700">{climb.gradeRaw}</span>
-          <ProjectBadge climb={climb} />
+        {/* The menu stays at the right-hand end: it opens leftwards, so it needs the room. */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <h1 className="min-w-0 text-3xl font-bold wrap-break-word">{climb.name}</h1>
+            <span className="text-xl font-semibold text-charcoal-brown-700">{climb.gradeRaw}</span>
+            <ProjectBadge climb={climb} />
+          </div>
+          {canEdit && climb.isProject && (
+            <ProjectMenu
+              climb={climb}
+              entries={entries}
+              onChanged={onClimbChanged}
+              onDeleted={handleDeleted}
+              onError={setError}
+            />
+          )}
         </div>
         <p className="wrap-break-word text-charcoal-brown-600">
           {climb.discipline === "boulder" ? "Boulder" : "Route"}
           {climb.locationName && ` · ${climb.locationName}`}
         </p>
         {entries.length > 0 && <p className="mt-2 font-medium">{totals}</p>}
+        {error && (
+          <p role="alert" className="mt-3 rounded bg-red-100 px-3 py-2 text-red-700">
+            {error}
+          </p>
+        )}
       </div>
 
-      <ClimbPhotos key={climb.id} climbId={climb.id} initial={photos} canEdit={canEditPhotos} />
+      {/* Photos added to a climb that is no longer a project could end up shown nowhere. */}
+      <ClimbPhotos key={climb.id} climbId={climb.id} initial={photos} canEdit={canEdit && climb.isProject} />
 
       {entries.length === 0 ? (
         <p className="text-charcoal-brown-600">

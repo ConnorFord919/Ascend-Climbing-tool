@@ -98,6 +98,7 @@ Create each table in the slice that needs it. In slice 3, create blocks without 
 Behaviour
 Promote to project: set is_project = true and project_status = 'active'. No data moves, and existing history stays attached.
 Unflag a project: set is_project = false and project_status = NULL.
+Delete a project: delete the climb if it is in no session, otherwise unflag it. Its own photos go too, unless it has been sent.
 Send a project: when sent is ticked, set project_status = 'sent'. When its only send is unticked or deleted, set it back to 'active'.
 Logbook: climbs with at least one session_climbs row where sent = true, whether or not they are projects.
 Repeat a climb: reuse the existing climbs row. The picker searches existing climbs before offering a new one.

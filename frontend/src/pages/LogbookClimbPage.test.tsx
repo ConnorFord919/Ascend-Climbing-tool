@@ -44,5 +44,6 @@ it("shows the notes in date order, then the date of the first send and the total
   expect(screen.getByRole("img", { name: "Photo" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "+ Photo" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Delete photo" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Options for/ })).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "← Logbook" })).toHaveAttribute("href", "/logbook");
 });

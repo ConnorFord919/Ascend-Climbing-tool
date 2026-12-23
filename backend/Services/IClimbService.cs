@@ -25,6 +25,15 @@ public interface IClimbService
     /// <exception cref="Exceptions.NotAProjectException">The climb isn't a project.</exception>
     Task<ClimbResponse> UpdateProjectStatusAsync(int userId, int climbId, UpdateProjectStatusRequest request);
 
+    /// <summary>
+    /// Deletes a project but never session notes. A climb that is in no session is deleted
+    /// with its photos. Otherwise it stays as an ordinary climb, and keeps its photos only if
+    /// it has been sent, since the logbook is then the one place left that shows them.
+    /// </summary>
+    /// <exception cref="Exceptions.NotFoundException">The climb isn't one of the user's.</exception>
+    /// <exception cref="Exceptions.NotAProjectException">The climb isn't a project.</exception>
+    Task DeleteProjectAsync(int userId, int climbId);
+
     /// <summary>Adds a photo to the climb itself. Repeating an upload returns the photo it added.</summary>
     /// <exception cref="Exceptions.NotFoundException">The climb isn't one of the user's.</exception>
     /// <exception cref="Exceptions.InvalidPhotoException">The file is too big or not a readable photo.</exception>

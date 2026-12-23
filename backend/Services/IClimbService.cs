@@ -1,0 +1,36 @@
+using Ascend.Api.Dtos.Climbs;
+using Ascend.Api.Dtos.Photos;
+
+namespace Ascend.Api.Services;
+
+// Every method acts only on the given user's own climbs, and throws
+// Exceptions.UserNotFoundException if that user no longer exists.
+public interface IClimbService
+{
+    /// <summary>The user's climbs, newest first.</summary>
+    /// <param name="userId">Whose climbs to return.</param>
+    /// <param name="isProject">Only projects (true), only non-projects (false), or everything (null).</param>
+    Task<IReadOnlyList<ClimbResponse>> GetClimbsAsync(int userId, bool? isProject);
+
+    /// <summary>Every climb the user has sent, with its first send date, latest first.</summary>
+    Task<IReadOnlyList<LogbookEntryResponse>> GetLogbookAsync(int userId);
+
+    /// <summary>The climb with its photos and its notes from every session, oldest session first.</summary>
+    /// <exception cref="Exceptions.NotFoundException">The climb isn't one of the user's.</exception>
+    Task<ClimbTimelineResponse> GetTimelineAsync(int userId, int climbId);
+
+    Task<ClimbResponse> CreateClimbAsync(int userId, CreateClimbRequest request);
+
+    /// <exception cref="Exceptions.NotFoundException">The climb isn't one of the user's.</exception>
+    /// <exception cref="Exceptions.NotAProjectException">The climb isn't a project.</exception>
+    Task<ClimbResponse> UpdateProjectStatusAsync(int userId, int climbId, UpdateProjectStatusRequest request);
+
+    /// <summary>Adds a photo to the climb itself. Repeating an upload returns the photo it added.</summary>
+    /// <exception cref="Exceptions.NotFoundException">The climb isn't one of the user's.</exception>
+    /// <exception cref="Exceptions.InvalidPhotoException">The file is too big or not a readable photo.</exception>
+    /// <exception cref="Exceptions.UploadIdReusedException">The upload was already added somewhere else.</exception>
+    Task<PhotoResponse> AddPhotoAsync(int userId, int climbId, UploadPhotoRequest request);
+
+    /// <exception cref="Exceptions.NotFoundException">The climb isn't one of the user's, or the photo isn't on it.</exception>
+    Task DeletePhotoAsync(int userId, int climbId, int photoId);
+}

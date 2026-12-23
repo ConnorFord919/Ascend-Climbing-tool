@@ -8,7 +8,7 @@ import type {
 } from "../../types/account";
 import Toggle from "../Toggle";
 import SettingsCard from "./SettingsCard";
-import { inputClass, labelClass } from "./styles";
+import { inputClass, labelClass } from "../formStyles";
 
 interface PreferencesFormProps {
   preferences: Preferences;

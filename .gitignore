@@ -21,6 +21,9 @@ dist/
 *.db-shm
 *.db-wal
 
+# Uploaded photos
+/backend/media/
+
 # Claude Code local state
 .claude/.last-review
 .claude/settings.local.json

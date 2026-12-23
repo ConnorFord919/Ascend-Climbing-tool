@@ -1,0 +1,77 @@
+import type { Climb, CreateClimbRequest } from "./climb";
+import type { Photo } from "./photo";
+
+// Mirrors backend/Dtos/Sessions.
+
+interface BlockBase {
+  id: number;
+  sessionClimbId: number | null; // null: general session notes
+  text: string; // a photo's caption
+}
+
+export interface TextBlock extends BlockBase {
+  type: "text";
+}
+
+export interface PhotoBlock extends BlockBase {
+  type: "photo";
+  photo: Photo;
+}
+
+export type Block = TextBlock | PhotoBlock; // videos aren't built yet
+
+export interface SessionClimb {
+  id: number;
+  climb: Climb;
+  attempts: number;
+  // Sent in this session. Whether a project is finished is climb.projectStatus.
+  sent: boolean;
+  highPoint: string | null;
+  blocks: Block[];
+}
+
+export interface Session {
+  id: number;
+  date: string; // the user's local date, as yyyy-mm-dd
+  title: string | null;
+  locationId: number | null; // one of the user's own locations
+  locationName: string | null;
+  blocks: Block[]; // general notes only
+  climbs: SessionClimb[];
+}
+
+export interface SessionSummary {
+  id: number;
+  date: string;
+  title: string | null;
+  locationName: string | null;
+  climbCount: number;
+  sentCount: number;
+}
+
+// How a climb went in one session, as shown on the climb's own page.
+export interface ClimbTimelineEntry extends Pick<SessionClimb, "attempts" | "sent" | "highPoint" | "blocks"> {
+  sessionId: number;
+  date: string;
+  sessionTitle: string | null;
+  sessionLocationName: string | null;
+}
+
+// GET /api/climbs/{id}/timeline
+export interface ClimbTimeline {
+  climb: Climb;
+  photos: Photo[]; // of the climb itself; those in notes are in the entries
+  entries: ClimbTimelineEntry[]; // oldest first
+}
+
+// POST /api/sessions and PUT /api/sessions/{id}
+export type SaveSessionRequest = Pick<Session, "date" | "title" | "locationId">;
+
+// POST /api/sessions/{id}/climbs
+export type AddSessionClimbRequest = { climbId: number } | { newClimb: CreateClimbRequest };
+
+// PUT /api/session-climbs/{id}
+export type UpdateSessionClimbRequest = Pick<SessionClimb, "attempts" | "sent" | "highPoint">;
+
+// POST /api/sessions/{id}/blocks and PUT /api/blocks/{id}
+export type SaveBlockRequest = Pick<Block, "sessionClimbId" | "text">;

@@ -1,0 +1,127 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as climbService from "../services/climbService";
+import * as photoService from "../services/photoService";
+import { testClimb } from "../test/climb";
+import { pickPhotos, testPhoto } from "../test/photo";
+import type { ClimbTimelineEntry } from "../types/session";
+import ProjectPage from "./ProjectPage";
+
+vi.mock("../services/climbService");
+vi.mock("../services/photoService");
+vi.mock("../utils/compressPhoto", () => ({ compressPhoto: async (file: File) => file }));
+
+function testEntry(sessionId: number, notes: string[], overrides: Partial<ClimbTimelineEntry> = {}): ClimbTimelineEntry {
+  return {
+    sessionId,
+    date: "2026-12-01",
+    sessionTitle: null,
+    sessionLocationName: null,
+    attempts: 0,
+    sent: false,
+    highPoint: null,
+    blocks: notes.map((text, index) => ({ id: sessionId * 10 + index, sessionClimbId: sessionId, type: "text", text })),
+    ...overrides,
+  };
+}
+
+function renderPage() {
+  render(
+    <MemoryRouter initialEntries={["/projects/1"]}>
+      <Routes>
+        <Route path="/projects/:id" element={<ProjectPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe("ProjectPage", () => {
+  beforeEach(() => void vi.clearAllMocks());
+
+  it("shows each session's date, attempts and notes in the order given", async () => {
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue({
+      climb: testClimb(),
+      photos: [],
+      entries: [
+        testEntry(5, ["Worked the crux", "Try the heel hook"], { attempts: 4, highPoint: "Last move" }),
+        testEntry(6, [""], { date: "2026-12-20", attempts: 1, sent: true, sessionTitle: "Evening" }),
+      ],
+    });
+    renderPage();
+
+    expect(await screen.findByRole("heading", { name: "The Slab" })).toBeInTheDocument();
+    expect(climbService.getClimbTimeline).toHaveBeenCalledWith(1);
+    expect(screen.getByText("2 sessions · 5 attempts")).toBeInTheDocument();
+
+    const [first, second] = screen.getAllByRole("link", { name: /2026/ }).map((link) => link.closest("li")!);
+    expect(within(first).getByRole("link")).toHaveAttribute("href", "/sessions/5");
+    expect(within(first).getByText("4 attempts")).toBeInTheDocument();
+    expect(within(first).getByText("Last move")).toBeInTheDocument();
+    expect(within(first).getAllByRole("listitem").map((note) => note.textContent)).toEqual([
+      "Worked the crux",
+      "Try the heel hook",
+    ]);
+
+    expect(within(second).getByText("1 attempt")).toBeInTheDocument();
+    expect(within(second).getByText("Sent")).toBeInTheDocument();
+    expect(within(second).getByText("Evening")).toBeInTheDocument();
+    expect(within(second).getByText("No notes from this session.")).toBeInTheDocument();
+  });
+
+  it("explains how to get notes when there are no sessions yet", async () => {
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue({ climb: testClimb(), photos: [], entries: [] });
+    renderPage();
+
+    expect(await screen.findByText(/^No sessions yet/)).toBeInTheDocument();
+  });
+
+  it("shows a session's photos with or without a caption, and opens one at full size", async () => {
+    const photoBlock = (id: number, text: string) =>
+      ({ id, sessionClimbId: 5, type: "photo", text, photo: testPhoto({ id }) }) as const;
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue({
+      climb: testClimb(),
+      photos: [],
+      entries: [testEntry(5, [], { blocks: [photoBlock(1, ""), photoBlock(2, "The crux")] })],
+    });
+    renderPage();
+
+    const thumbnail = await screen.findByRole("img", { name: "The crux" });
+    expect(screen.getByRole("img", { name: "Photo" })).toBeInTheDocument();
+    expect(thumbnail).toHaveAttribute("src", "http://localhost:5000/api/media-files/2-thumb.webp?signature=x");
+    fireEvent.click(thumbnail);
+
+    expect(within(screen.getByRole("dialog")).getByRole("img")).toHaveAttribute(
+      "src",
+      "http://localhost:5000/api/media-files/2.webp?signature=x",
+    );
+  });
+
+  it("adds a photo to the project, and deletes one once confirmed", async () => {
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue({
+      climb: testClimb(),
+      photos: [testPhoto({ id: 1 })],
+      entries: [],
+    });
+    vi.mocked(photoService.addClimbPhoto).mockResolvedValue(testPhoto({ id: 2 }));
+    renderPage();
+    const photos = within(await screen.findByRole("region", { name: "Photos" }));
+
+    pickPhotos(photos.getByLabelText("Choose photos"), "a.jpg");
+    await waitFor(() => expect(photos.getAllByRole("img")).toHaveLength(2));
+    expect(photoService.addClimbPhoto).toHaveBeenCalledWith(1, expect.any(File), expect.any(String));
+
+    fireEvent.click(photos.getAllByRole("button", { name: "Delete photo" })[0]);
+    expect(photoService.deleteClimbPhoto).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete photo" }));
+    await waitFor(() => expect(photos.getAllByRole("img")).toHaveLength(1));
+    expect(photoService.deleteClimbPhoto).toHaveBeenCalledWith(1, 1);
+  });
+
+  it("shows an error when the project can't be loaded", async () => {
+    vi.mocked(climbService.getClimbTimeline).mockRejectedValue(new Error("Climb not found."));
+    renderPage();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Climb not found.");
+  });
+});

@@ -21,20 +21,21 @@ describe("Header", () => {
 
     renderHeader();
 
-    expect(screen.getByText("Not signed in")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login");
     expect(screen.getByRole("link", { name: "Register" })).toHaveAttribute("href", "/register");
   });
 
-  it("shows only the user menu when signed in", () => {
+  it("shows the page links and user menu when signed in", () => {
     const logout = vi.fn();
     vi.mocked(useAuth).mockReturnValue(
       authValue({ user: { id: 1, username: "alice" }, isAuthenticated: true, logout }),
     );
 
     renderHeader();
-    expect(screen.queryByText(/signed in/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Log in" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sessions" })).toHaveAttribute("href", "/sessions");
+    expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/projects");
+    expect(screen.getByRole("link", { name: "Logbook" })).toHaveAttribute("href", "/logbook");
 
     fireEvent.click(screen.getByRole("button", { name: "alice" }));
     fireEvent.click(screen.getByRole("button", { name: "Log out" }));

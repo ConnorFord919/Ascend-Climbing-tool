@@ -13,6 +13,18 @@ public class AppDbContext : DbContext
 
     public DbSet<User> Users => Set<User>();
 
+    public DbSet<Location> Locations => Set<Location>();
+
+    public DbSet<Climb> Climbs => Set<Climb>();
+
+    public DbSet<Session> Sessions => Set<Session>();
+
+    public DbSet<SessionClimb> SessionClimbs => Set<SessionClimb>();
+
+    public DbSet<Block> Blocks => Set<Block>();
+
+    public DbSet<Media> Media => Set<Media>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<User>(user =>
@@ -44,6 +56,101 @@ public class AppDbContext : DbContext
                     .HasConversion<string>().HasDefaultValue(UnitSystem.Metric);
             });
             user.Navigation(u => u.Preferences).IsRequired();
+        });
+
+        modelBuilder.Entity<Location>(location =>
+        {
+            // NOCASE, so "castle hill" and "Castle Hill" are the same location, both in
+            // lookups and in the unique index.
+            location.Property(l => l.Name)
+                .HasMaxLength(ValidationRules.LocationNameMaxLength)
+                .UseCollation("NOCASE");
+
+            location.HasOne<User>().WithMany().HasForeignKey(l => l.UserId).OnDelete(DeleteBehavior.Cascade);
+            location.HasIndex(l => new { l.UserId, l.Name }).IsUnique();
+        });
+
+        modelBuilder.Entity<Climb>(climb =>
+        {
+            climb.Property(c => c.Name).HasMaxLength(ValidationRules.ClimbNameMaxLength);
+            climb.Property(c => c.Discipline).HasConversion<string>();
+            climb.Property(c => c.GradeSystem).HasConversion<string>();
+            climb.Property(c => c.ProjectStatus).HasConversion<string>();
+
+            // Climbs belong to one user and are deleted with them.
+            climb.HasOne<User>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+            climb.HasIndex(c => new { c.UserId, c.IsProject });
+
+            // Both columns, so the database itself refuses another user's location. NoAction for
+            // the same reason as SessionClimb to Climb below.
+            climb.HasOne(c => c.Location).WithMany()
+                .HasForeignKey(c => new { c.LocationId, c.UserId })
+                .HasPrincipalKey(l => new { l.Id, l.UserId })
+                .OnDelete(DeleteBehavior.NoAction);
+            climb.Navigation(c => c.Location).AutoInclude();
+        });
+
+        modelBuilder.Entity<Session>(session =>
+        {
+            session.Property(s => s.Title).HasMaxLength(ValidationRules.SessionTitleMaxLength);
+
+            session.HasOne<User>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+            session.HasMany(s => s.Climbs).WithOne(sc => sc.Session).OnDelete(DeleteBehavior.Cascade);
+            session.HasMany(s => s.Blocks).WithOne().HasForeignKey(b => b.SessionId).OnDelete(DeleteBehavior.Cascade);
+            session.HasIndex(s => new { s.UserId, s.Date });
+
+            session.HasOne(s => s.Location).WithMany()
+                .HasForeignKey(s => new { s.LocationId, s.UserId })
+                .HasPrincipalKey(l => new { l.Id, l.UserId })
+                .OnDelete(DeleteBehavior.NoAction);
+            session.Navigation(s => s.Location).AutoInclude();
+        });
+
+        modelBuilder.Entity<SessionClimb>(sessionClimb =>
+        {
+            sessionClimb.Property(sc => sc.HighPoint).HasMaxLength(ValidationRules.HighPointMaxLength);
+
+            // A climb with session history can't be deleted on its own. NoAction rather than
+            // Restrict: SQLite applies Restrict immediately, which would also stop a user
+            // being deleted along with everything they own.
+            sessionClimb.HasOne(sc => sc.Climb).WithMany().OnDelete(DeleteBehavior.NoAction);
+            sessionClimb.HasIndex(sc => new { sc.SessionId, sc.ClimbId }).IsUnique();
+        });
+
+        modelBuilder.Entity<Block>(block =>
+        {
+            block.Property(b => b.Type).HasConversion<string>();
+            block.Property(b => b.Text).HasMaxLength(ValidationRules.BlockTextMaxLength);
+
+            // Both columns, so the database itself refuses to tie a block to a climb in
+            // another session. Not checked when SessionClimbId is null (general notes).
+            block.HasOne<SessionClimb>().WithMany(sc => sc.Blocks)
+                .HasForeignKey(b => new { b.SessionClimbId, b.SessionId })
+                .HasPrincipalKey(sc => new { sc.Id, sc.SessionId })
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // NoAction: a photo in use can't be deleted, only detached first. Unique, so a
+            // retried upload can't add its photo twice.
+            block.HasOne(b => b.Media).WithOne().HasForeignKey<Block>(b => b.MediaId)
+                .OnDelete(DeleteBehavior.NoAction);
+            block.Navigation(b => b.Media).AutoInclude();
+            block.ToTable(table => table.HasCheckConstraint(
+                "CK_Blocks_MediaId", "(\"Type\" = 'Text') = (\"MediaId\" IS NULL)"));
+        });
+
+        modelBuilder.Entity<Media>(media =>
+        {
+            // Restrict: deleting a user must remove their files first, and these rows are
+            // the only record of them.
+            media.HasOne<User>().WithMany().HasForeignKey(m => m.UserId).OnDelete(DeleteBehavior.Restrict);
+            media.HasIndex(m => new { m.UserId, m.UploadId }).IsUnique();
+
+            // Both columns, so the database itself refuses another user's climb. NoAction: to
+            // delete a climb, set ClimbId to null on its photos first, so cleanup finds them.
+            media.HasOne<Climb>().WithMany()
+                .HasForeignKey(m => new { m.ClimbId, m.UserId })
+                .HasPrincipalKey(c => new { c.Id, c.UserId })
+                .OnDelete(DeleteBehavior.NoAction);
         });
     }
 }

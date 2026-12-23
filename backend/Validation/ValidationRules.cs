@@ -21,4 +21,19 @@ public static class ValidationRules
 
     // The upper bound is the current year (see ClimbingYearAttribute).
     public const int ClimbingSinceMinYear = 1900;
+
+    public const int LocationNameMaxLength = 100;
+
+    public const int ClimbNameMaxLength = 100;
+
+    public const int SessionTitleMaxLength = 100;
+    public const int SessionClimbMaxAttempts = 999;
+    public const int HighPointMaxLength = 200;
+    public const int BlockTextMaxLength = 10_000;
+
+    // What reaches the API. The browser shrinks photos first, so these are generous.
+    public const int PhotoUploadMaxBytes = 5 * 1024 * 1024;
+    // The whole request: the file plus the other form fields and multipart separators.
+    public const int PhotoRequestMaxBytes = PhotoUploadMaxBytes + 64 * 1024;
+    public const int PhotoMaxPixels = 16_000_000;
 }

@@ -24,6 +24,9 @@ builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAccountService, AccountService>();
+builder.Services.AddScoped<ILocationService, LocationService>();
+builder.Services.AddScoped<IClimbService, ClimbService>();
+builder.Services.AddScoped<ISessionService, SessionService>();
 
 // JWT validation. The signing key is a secret, so it is NOT in appsettings.json:
 // in development it comes from user-secrets (see CLAUDE.md). Fail at startup,
@@ -60,6 +63,32 @@ builder.Services
             NameClaimType = JwtRegisteredClaimNames.UniqueName,
         };
     });
+
+// Photo files: in Cloudflare R2, or in a git-ignored folder next to the code. The local
+// storage is always registered, because MediaFilesController needs it.
+builder.Services.AddSingleton(new LocalMediaStorage(
+    Path.Combine(builder.Environment.ContentRootPath, "media"), jwtKey, TimeProvider.System));
+var mediaProvider = builder.Configuration["Media:Provider"];
+switch (mediaProvider)
+{
+    case "R2":
+        var r2Options = builder.Configuration.GetSection("Media:R2").Get<R2Options>() ?? new R2Options();
+        r2Options.EnsureComplete();
+        builder.Services.AddSingleton(r2Options);
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddHttpClient<IMediaStorage, R2MediaStorage>(client =>
+            client.Timeout = TimeSpan.FromSeconds(30));
+        break;
+    case "Local":
+        builder.Services.AddSingleton<IMediaStorage>(services => services.GetRequiredService<LocalMediaStorage>());
+        break;
+    default:
+        throw new InvalidOperationException($"Media:Provider must be R2 or Local, not \"{mediaProvider}\".");
+}
+
+builder.Services.AddSingleton<IPhotoProcessor, PhotoProcessor>();
+builder.Services.AddScoped<IMediaService, MediaService>();
+builder.Services.AddHostedService<MediaCleanupService>();
 
 // The React dev server runs on a different origin, so the browser needs CORS
 // permission to call this API. Origins come from config, not code.

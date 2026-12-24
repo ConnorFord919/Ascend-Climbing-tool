@@ -6,6 +6,9 @@ namespace Ascend.Api.Data;
 
 public class AppDbContext : DbContext
 {
+    // Ignores case but not accents. An ICU collation, created by the migration.
+    private const string CaseInsensitiveCollation = "case_insensitive";
+
     public AppDbContext(DbContextOptions<AppDbContext> options)
         : base(options)
     {
@@ -27,6 +30,9 @@ public class AppDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.HasCollation(
+            CaseInsensitiveCollation, locale: "und-u-ks-level2", provider: "icu", deterministic: false);
+
         modelBuilder.Entity<User>(user =>
         {
             user.Property(u => u.Username).HasMaxLength(ValidationRules.UsernameMaxLength);
@@ -34,8 +40,7 @@ public class AppDbContext : DbContext
 
             // The database is the final authority on uniqueness: this index catches
             // two simultaneous registrations that both pass the service's AnyAsync
-            // check. SQLite's default BINARY collation keeps it case-sensitive,
-            // matching the service's lookups.
+            // check. It is case-sensitive, like the service's lookups.
             user.HasIndex(u => u.Username).IsUnique();
 
             // Owned types: extra columns on Users, always loaded with the user. Marked
@@ -60,11 +65,11 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<Location>(location =>
         {
-            // NOCASE, so "castle hill" and "Castle Hill" are the same location, both in
+            // Ignores case, so "castle hill" and "Castle Hill" are the same location, both in
             // lookups and in the unique index.
             location.Property(l => l.Name)
                 .HasMaxLength(ValidationRules.LocationNameMaxLength)
-                .UseCollation("NOCASE");
+                .UseCollation(CaseInsensitiveCollation);
 
             location.HasOne<User>().WithMany().HasForeignKey(l => l.UserId).OnDelete(DeleteBehavior.Cascade);
             location.HasIndex(l => new { l.UserId, l.Name }).IsUnique();
@@ -111,8 +116,9 @@ public class AppDbContext : DbContext
             sessionClimb.Property(sc => sc.HighPoint).HasMaxLength(ValidationRules.HighPointMaxLength);
 
             // A climb with session history can't be deleted on its own. NoAction rather than
-            // Restrict: SQLite applies Restrict immediately, which would also stop a user
-            // being deleted along with everything they own.
+            // Restrict, which would also stop a user being deleted along with everything they
+            // own. The InitialPostgres migration makes this key wait until the end of the
+            // transaction for the same reason; repeat that if the key is ever recreated.
             sessionClimb.HasOne(sc => sc.Climb).WithMany().OnDelete(DeleteBehavior.NoAction);
             sessionClimb.HasIndex(sc => new { sc.SessionId, sc.ClimbId }).IsUnique();
         });

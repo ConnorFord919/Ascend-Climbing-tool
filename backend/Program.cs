@@ -3,12 +3,14 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Ascend.Api.Data;
 using Ascend.Api.Models;
+using Ascend.Api.Json;
 using Ascend.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,10 +18,35 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Enums travel as camelCase names ("vScale"), never as numbers.
 builder.Services.AddControllers().AddJsonOptions(options =>
+{
     options.JsonSerializerOptions.Converters.Add(
-        new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)));
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
+        new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
+    options.JsonSerializerOptions.Converters.Add(new NoNullCharactersConverter());
+});
+
+// The connection string holds a password, so like Jwt:Key it is NOT in appsettings.json.
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException(
+        "ConnectionStrings:DefaultConnection is missing. Set it with: " +
+        "dotnet user-secrets set \"ConnectionStrings:DefaultConnection\" " +
+        "\"Host=...;Database=...;Username=...;Password=...;SSL Mode=VerifyFull\" --project backend");
+}
+
+try
+{
+    _ = new NpgsqlConnectionStringBuilder(connectionString);
+}
+catch (Exception ex) when (ex is ArgumentException or FormatException)
+{
+    // The original error isn't passed on, because its message can contain the password.
+    throw new InvalidOperationException(
+        "ConnectionStrings:DefaultConnection is not in the form Host=...;Database=...;Username=...;Password=... " +
+        "(a postgresql:// address must be converted first).");
+}
+
+builder.Services.AddDbContext<AppDbContext>(options => options.UseAppPostgres(connectionString));
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ITokenService, TokenService>();

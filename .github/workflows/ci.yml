@@ -21,7 +21,8 @@ jobs:
           global-json-file: global.json
 
       # Builds the API and the test project, then runs the xUnit tests.
-      # No Jwt:Key secret needed: unit tests never start the app.
+      # The tests start Postgres in Docker, which this runner includes.
+      # No secrets needed: unit tests never start the app or connect to Neon.
       - name: Test
         run: dotnet test backend.Tests
 

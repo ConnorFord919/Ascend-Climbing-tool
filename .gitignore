@@ -27,3 +27,4 @@ dist/
 # Claude Code local state
 .claude/.last-review
 .claude/settings.local.json
+.neon

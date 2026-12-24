@@ -12,12 +12,12 @@ public class AccountRequestValidationTests
         Validator.TryValidateObject(request, new ValidationContext(request), null, validateAllProperties: true);
 
     [Theory]
-    [InlineData("alice", null, true)]
-    [InlineData("alice", "  ", true)] // blank means no email
     [InlineData("alice", "a@example.com", true)]
+    [InlineData("alice", "  ", false)] // email missing
     [InlineData("alice", "not-an-email", false)]
-    [InlineData("al", null, false)] // username too short
-    public void Identity_AppliesUsernameAndEmailRules(string username, string? email, bool expected) =>
+    [InlineData("al", "a@example.com", false)] // username too short
+    [InlineData("al@ice", "a@example.com", false)] // could be mistaken for an email
+    public void Identity_AppliesUsernameAndEmailRules(string username, string email, bool expected) =>
         Assert.Equal(expected, IsValid(new UpdateIdentityRequest { Username = username, Email = email }));
 
     [Fact]

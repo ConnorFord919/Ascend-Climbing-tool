@@ -6,5 +6,6 @@ public class IdentityResponse
 
     public string Username { get; set; } = string.Empty;
 
-    public string? Email { get; set; }
+    // Only ever returned to the user themselves.
+    public string Email { get; set; } = string.Empty;
 }

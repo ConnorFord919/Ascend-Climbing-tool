@@ -16,7 +16,7 @@ public sealed class ClimbServiceTests : IDisposable
     private async Task<int> AddUserAsync(string username)
     {
         using var db = _testDb.CreateContext();
-        var user = new User { Username = username, PasswordHash = "hash" };
+        var user = TestUser.Create(username);
         db.Users.Add(user);
         await db.SaveChangesAsync();
         return user.Id;

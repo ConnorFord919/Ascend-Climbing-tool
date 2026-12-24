@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, NavLink } from "react-router";
 import { useAuth } from "../context/AuthContext";
 import UserMenu from "./UserMenu";
@@ -5,28 +6,50 @@ import UserMenu from "./UserMenu";
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   `text-periwinkle-600 hover:underline ${isActive ? "font-semibold underline" : ""}`;
 
+// Separate from Header, so an error message goes away with the login it was about.
+function SignedInNav({ username }: { username: string }) {
+  const { logout } = useAuth();
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+
+  async function handleLogout() {
+    setLogoutError(null);
+    try {
+      await logout();
+    } catch (err) {
+      setLogoutError(err instanceof Error ? err.message : "Could not log out.");
+    }
+  }
+
+  return (
+    <>
+      <NavLink to="/sessions" className={navLinkClass}>
+        Sessions
+      </NavLink>
+      <NavLink to="/projects" className={navLinkClass}>
+        Projects
+      </NavLink>
+      <NavLink to="/logbook" className={navLinkClass}>
+        Logbook
+      </NavLink>
+      <UserMenu username={username} onLogout={() => void handleLogout()} />
+      {logoutError && (
+        <p role="alert" className="w-full text-right text-red-700">
+          You are still logged in. {logoutError}
+        </p>
+      )}
+    </>
+  );
+}
+
 function Header() {
-  const { user, isLoading, logout } = useAuth();
+  const { user, isLoading, loadError } = useAuth();
 
   let authArea;
   if (isLoading) {
     authArea = <span className="text-sm text-charcoal-brown-600">Checking session…</span>;
   } else if (user) {
-    authArea = (
-      <>
-        <NavLink to="/sessions" className={navLinkClass}>
-          Sessions
-        </NavLink>
-        <NavLink to="/projects" className={navLinkClass}>
-          Projects
-        </NavLink>
-        <NavLink to="/logbook" className={navLinkClass}>
-          Logbook
-        </NavLink>
-        <UserMenu username={user.username} onLogout={logout} />
-      </>
-    );
-  } else {
+    authArea = <SignedInNav username={user.username} />;
+  } else if (!loadError) {
     authArea = (
       <>
         <NavLink to="/login" className={navLinkClass}>

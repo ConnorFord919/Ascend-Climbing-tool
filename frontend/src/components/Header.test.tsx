@@ -41,4 +41,30 @@ describe("Header", () => {
     fireEvent.click(screen.getByRole("button", { name: "Log out" }));
     expect(logout).toHaveBeenCalledOnce();
   });
+
+  it("says so when logging out fails, until the session ends", async () => {
+    const logout = vi.fn().mockRejectedValue(new Error("Could not reach the server."));
+    const signedIn = authValue({ user: { id: 1, username: "alice" }, isAuthenticated: true, logout });
+    vi.mocked(useAuth).mockReturnValue(signedIn);
+    // A new element each time, or React would skip rendering it again.
+    const header = () => (
+      <MemoryRouter>
+        <Header />
+      </MemoryRouter>
+    );
+    const { rerender } = render(header());
+
+    fireEvent.click(screen.getByRole("button", { name: "alice" }));
+    fireEvent.click(screen.getByRole("button", { name: "Log out" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "You are still logged in. Could not reach the server.",
+    );
+
+    vi.mocked(useAuth).mockReturnValue(authValue());
+    rerender(header());
+    vi.mocked(useAuth).mockReturnValue(signedIn);
+    rerender(header());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });

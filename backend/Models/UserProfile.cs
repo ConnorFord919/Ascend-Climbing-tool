@@ -1,6 +1,6 @@
 namespace Ascend.Api.Models;
 
-// Optional climbing details. An EF Core owned type: stored as columns on Users.
+// Optional climbing details. An EF Core owned type: stored as columns on AspNetUsers.
 public class UserProfile
 {
     // Always metric; the frontend converts for display.

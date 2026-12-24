@@ -2,16 +2,15 @@ using System.Security.Claims;
 using Ascend.Api.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace Ascend.Api.Controllers;
 
-// Base for controllers whose every route acts on the user in the token.
+// Base for controllers whose every route acts on the signed-in user.
 [ApiController]
 [Authorize]
 public abstract class CurrentUserController : ControllerBase
 {
-    // Runs a service call for the user the token identifies and returns its result.
+    // Runs a service call for the signed-in user and returns its result.
     protected async Task<ActionResult<T>> ForCurrentUserAsync<T>(
         Func<int, Task<T>> action, int successStatusCode = StatusCodes.Status200OK) =>
         await RunAsync(async userId => StatusCode(successStatusCode, await action(userId)));
@@ -27,9 +26,9 @@ public abstract class CurrentUserController : ControllerBase
     // Handles the 401 and 404 cases every route shares, and the two that every photo upload does.
     private async Task<ActionResult> RunAsync(Func<int, Task<ActionResult>> action)
     {
-        // [Authorize] has already validated the token; read the user id from its
-        // "sub" claim (short name works because MapInboundClaims = false).
-        if (!int.TryParse(User.FindFirstValue(JwtRegisteredClaimNames.Sub), out var userId))
+        // The id comes only from the claims, never from the cookie or the request, so another
+        // way of signing in (such as tokens for a mobile app) can be added without changes here.
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
         {
             return Unauthorized();
         }
@@ -40,7 +39,7 @@ public abstract class CurrentUserController : ControllerBase
         }
         catch (UserNotFoundException ex)
         {
-            // Valid token for a user that no longer exists: treat as signed out.
+            // Valid login for a user that no longer exists: treat as signed out.
             return Problem(detail: ex.Message, statusCode: StatusCodes.Status401Unauthorized);
         }
         catch (NotFoundException ex)

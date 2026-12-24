@@ -13,5 +13,5 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
 
 afterEach(() => {
   cleanup(); // unmount anything rendered by the test
-  sessionStorage.clear(); // no token leaks from one test into the next
+  sessionStorage.clear(); // no draft leaks from one test into the next
 });

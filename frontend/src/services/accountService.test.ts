@@ -32,6 +32,6 @@ describe("accountService", () => {
   it("re-throws a failed save as an Error with the server's message", async () => {
     vi.mocked(apiClient.put).mockRejectedValue(httpError(409, { detail: "Username is already taken." }));
 
-    await expect(updateIdentity({ username: "bob", email: null })).rejects.toThrow("Username is already taken.");
+    await expect(updateIdentity({ username: "bob", email: "a@example.com" })).rejects.toThrow("Username is already taken.");
   });
 });

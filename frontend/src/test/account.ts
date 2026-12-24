@@ -3,7 +3,7 @@ import type { AccountResponse } from "../types/account";
 // A complete account for tests: "alice", with a filled-in profile and default preferences.
 export function testAccount(): AccountResponse {
   return {
-    identity: { id: 1, username: "alice", email: null },
+    identity: { id: 1, username: "alice", email: "alice@example.com" },
     profile: {
       heightCm: 170,
       wingspanCm: 175,

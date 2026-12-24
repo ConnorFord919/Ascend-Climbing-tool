@@ -1,5 +1,5 @@
 // The only code that reads or writes unsaved edits. sessionStorage outlives the editor
-// (moving to another page, being signed out when the token expires) but not the tab.
+// (moving to another page, being signed out when the session ends) but not the tab.
 // Keys name a record by id, and ids are never shared between users, so one user's
 // drafts can't turn up in another's editor.
 const PREFIX = "ascend.draft.";

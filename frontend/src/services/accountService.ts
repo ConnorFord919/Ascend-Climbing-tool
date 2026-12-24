@@ -10,7 +10,7 @@ import type {
   UpdateProfileRequest,
 } from "../types/account";
 
-// All of these rely on the request interceptor to send the stored token.
+// All of these rely on the login cookie, which apiClient sends.
 
 export async function getAccount(): Promise<AccountResponse> {
   try {
@@ -45,5 +45,13 @@ export async function updatePreferences(request: UpdatePreferencesRequest): Prom
     return data;
   } catch (error) {
     throw toError(error, "Could not save your preferences.");
+  }
+}
+
+export async function logoutEverywhere(): Promise<void> {
+  try {
+    await apiClient.post("/account/logout-everywhere");
+  } catch (error) {
+    throw toError(error, "Could not log out everywhere.");
   }
 }

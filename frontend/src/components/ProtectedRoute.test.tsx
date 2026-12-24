@@ -32,8 +32,11 @@ describe("ProtectedRoute", () => {
     expect(screen.getByText("login page")).toBeInTheDocument();
   });
 
-  it("waits while the stored session is being checked", () => {
-    renderAt({ isLoading: true });
+  it.each([
+    ["the session is being checked", { isLoading: true }],
+    ["that check failed", { loadError: "Could not reach the server." }],
+  ])("shows neither page while %s", (_, auth) => {
+    renderAt(auth);
     expect(screen.queryByText("secret page")).not.toBeInTheDocument();
     expect(screen.queryByText("login page")).not.toBeInTheDocument();
   });

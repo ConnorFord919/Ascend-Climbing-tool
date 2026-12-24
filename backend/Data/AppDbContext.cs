@@ -1,11 +1,17 @@
 using Ascend.Api.Models;
 using Ascend.Api.Validation;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ascend.Api.Data;
 
-public class AppDbContext : DbContext
+public class AppDbContext : IdentityDbContext<User, IdentityRole<int>, int>
 {
+    // Identity's own names for its unique indexes.
+    public const string UsernameIndex = "UserNameIndex";
+    public const string EmailIndex = "EmailIndex";
+
     // Ignores case but not accents. An ICU collation, created by the migration.
     private const string CaseInsensitiveCollation = "case_insensitive";
 
@@ -13,8 +19,6 @@ public class AppDbContext : DbContext
         : base(options)
     {
     }
-
-    public DbSet<User> Users => Set<User>();
 
     public DbSet<Location> Locations => Set<Location>();
 
@@ -30,20 +34,26 @@ public class AppDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // Identity's tables, with their standard names (AspNetUsers and so on).
+        base.OnModelCreating(modelBuilder);
+
         modelBuilder.HasCollation(
             CaseInsensitiveCollation, locale: "und-u-ks-level2", provider: "icu", deterministic: false);
 
         modelBuilder.Entity<User>(user =>
         {
-            user.Property(u => u.Username).HasMaxLength(ValidationRules.UsernameMaxLength);
-            user.Property(u => u.Email).HasMaxLength(ValidationRules.EmailMaxLength);
+            user.Property(u => u.UserName).HasMaxLength(ValidationRules.UsernameMaxLength).IsRequired();
+            user.Property(u => u.NormalizedUserName).IsRequired();
+            user.Property(u => u.Email).HasMaxLength(ValidationRules.EmailMaxLength).IsRequired();
+            user.Property(u => u.NormalizedEmail).IsRequired();
 
-            // The database is the final authority on uniqueness: this index catches
-            // two simultaneous registrations that both pass the service's AnyAsync
-            // check. It is case-sensitive, like the service's lookups.
-            user.HasIndex(u => u.Username).IsUnique();
+            // The database is the final authority on uniqueness: these catch two simultaneous
+            // sign-ups that both pass Identity's own check. Normalized means upper case, so they
+            // ignore case. Identity already makes the username index unique, but not the email one.
+            user.HasIndex(u => u.NormalizedUserName).HasDatabaseName(UsernameIndex).IsUnique();
+            user.HasIndex(u => u.NormalizedEmail).HasDatabaseName(EmailIndex).IsUnique();
 
-            // Owned types: extra columns on Users, always loaded with the user. Marked
+            // Owned types: extra columns on AspNetUsers, always loaded with the user. Marked
             // required so a user whose profile columns are all null still gets a Profile.
             user.OwnsOne(u => u.Profile);
             user.Navigation(u => u.Profile).IsRequired();

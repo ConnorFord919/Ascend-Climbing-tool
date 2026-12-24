@@ -12,16 +12,18 @@ describe("toError", () => {
     expect(toError(error, "fallback").message).toBe("Too short. Required.");
   });
 
-  it("uses the ProblemDetails detail when present", () => {
-    const error = httpError(401, { detail: "Invalid username or password." });
+  it("uses the ProblemDetails detail when present, and keeps the status", () => {
+    const error = toError(httpError(401, { detail: "Incorrect password." }), "fallback");
 
-    expect(toError(error, "fallback").message).toBe("Invalid username or password.");
+    expect(error.message).toBe("Incorrect password.");
+    expect(error.status).toBe(401);
   });
 
-  it("reports an unreachable server when there is no response", () => {
-    const error = new AxiosError("Network Error", "ERR_NETWORK");
+  it("reports an unreachable server, with no status, when there is no response", () => {
+    const error = toError(new AxiosError("Network Error", "ERR_NETWORK"), "fallback");
 
-    expect(toError(error, "fallback").message).toBe("Could not reach the server. Is the API running?");
+    expect(error.message).toBe("Could not reach the server. Is the API running?");
+    expect(error.status).toBeUndefined();
   });
 
   it("falls back for errors that did not come from Axios", () => {

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Navigate, NavLink, useParams } from "react-router";
 import IdentityForm from "../components/settings/IdentityForm";
 import LocationsSection from "../components/settings/LocationsSection";
+import LogoutEverywhereSection from "../components/settings/LogoutEverywhereSection";
 import PreferencesForm from "../components/settings/PreferencesForm";
 import ProfileForm from "../components/settings/ProfileForm";
 import { SETTINGS_SECTIONS } from "../components/settings/sections";
@@ -90,6 +91,7 @@ function SettingsPage() {
           <>
             <div hidden={section !== "account"}>
               <IdentityForm identity={account.identity} onSave={saveIdentity} />
+              <LogoutEverywhereSection />
             </div>
             <div hidden={section !== "profile"}>
               <ProfileForm profile={account.profile} preferences={account.preferences} onSave={saveProfile} />

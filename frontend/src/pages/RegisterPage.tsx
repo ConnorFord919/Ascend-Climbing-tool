@@ -1,14 +1,14 @@
 import { useState, type SubmitEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
-import { PASSWORD_RULES, USERNAME_RULES } from "../config";
+import { EMAIL_RULES, PASSWORD_RULES, USERNAME_RULES } from "../config";
 import { useAuth } from "../context/AuthContext";
-import * as authService from "../services/authService";
 
 function RegisterPage() {
-  const { isAuthenticated } = useAuth();
+  const { register, isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
   const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -22,9 +22,9 @@ function RegisterPage() {
     setError(null);
     setIsSubmitting(true);
     try {
-      // Registering doesn't sign you in (no token is returned), so send the user to log in.
-      const response = await authService.register({ username, password });
-      navigate("/login", { state: { registeredUsername: response.username } });
+      // Also signs the user in.
+      await register({ username, email: email.trim(), password });
+      navigate("/", { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed.");
     } finally {
@@ -53,11 +53,26 @@ function RegisterPage() {
             required
             minLength={USERNAME_RULES.minLength}
             maxLength={USERNAME_RULES.maxLength}
+            pattern={USERNAME_RULES.pattern}
+            title={USERNAME_RULES.hint}
             className="rounded border border-charcoal-brown-300 px-3 py-2 font-normal focus:border-periwinkle-500 focus:ring-2 focus:ring-periwinkle-200 focus:outline-none"
           />
           <small className="font-normal text-charcoal-brown-600">
-            {USERNAME_RULES.minLength}–{USERNAME_RULES.maxLength} characters.
+            {USERNAME_RULES.minLength}–{USERNAME_RULES.maxLength} characters. {USERNAME_RULES.hint}
           </small>
+        </label>
+        <label className="flex flex-col gap-1 font-medium">
+          Email
+          <input
+            name="email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            maxLength={EMAIL_RULES.maxLength}
+            className="rounded border border-charcoal-brown-300 px-3 py-2 font-normal focus:border-periwinkle-500 focus:ring-2 focus:ring-periwinkle-200 focus:outline-none"
+          />
         </label>
         <label className="flex flex-col gap-1 font-medium">
           Password

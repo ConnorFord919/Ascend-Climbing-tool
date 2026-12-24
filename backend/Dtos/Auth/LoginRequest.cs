@@ -4,7 +4,8 @@ namespace Ascend.Api.Dtos.Auth;
 // data whose format is being validated. A malformed value simply fails login.
 public class LoginRequest
 {
-    public string Username { get; set; } = string.Empty;
+    // A username, or an email if it contains @.
+    public string Login { get; set; } = string.Empty;
 
     public string Password { get; set; } = string.Empty;
 }

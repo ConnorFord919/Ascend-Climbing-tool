@@ -1,7 +1,9 @@
+using Ascend.Api.Auth;
 using Ascend.Api.Data;
 using Ascend.Api.Dtos.Account;
 using Ascend.Api.Exceptions;
 using Ascend.Api.Models;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ascend.Api.Services;
@@ -9,10 +11,12 @@ namespace Ascend.Api.Services;
 public class AccountService : IAccountService
 {
     private readonly AppDbContext _db;
+    private readonly UserManager<User> _userManager;
 
-    public AccountService(AppDbContext db)
+    public AccountService(AppDbContext db, UserManager<User> userManager)
     {
         _db = db;
+        _userManager = userManager;
     }
 
     public async Task<AccountResponse> GetAccountAsync(int userId)
@@ -31,22 +35,16 @@ public class AccountService : IAccountService
     {
         var user = await FindUserAsync(_db.Users, userId);
 
-        if (await _db.Users.AnyAsync(u => u.Username == request.Username && u.Id != userId))
+        if (!string.Equals(user.Email, request.Email, StringComparison.OrdinalIgnoreCase))
         {
-            throw new UsernameTakenException();
+            user.EmailConfirmed = false;
         }
 
-        user.Username = request.Username;
+        // Set directly and saved once. SetUserNameAsync and SetEmailAsync would save each on its
+        // own, and would also sign the user out everywhere.
+        user.UserName = request.Username;
         user.Email = request.Email;
-        try
-        {
-            await _db.SaveChangesAsync();
-        }
-        catch (DbUpdateException ex) when (ex.IsUniqueViolation())
-        {
-            // Someone else took the name between the check above and this update.
-            throw new UsernameTakenException();
-        }
+        await IdentityErrors.ThrowIfFailedAsync(() => _userManager.UpdateAsync(user));
 
         return ToResponse(user);
     }
@@ -91,8 +89,8 @@ public class AccountService : IAccountService
     private static IdentityResponse ToResponse(User user) => new()
     {
         Id = user.Id,
-        Username = user.Username,
-        Email = user.Email,
+        Username = user.UserName!,
+        Email = user.Email!,
     };
 
     private static ProfileResponse ToResponse(UserProfile profile) => new()

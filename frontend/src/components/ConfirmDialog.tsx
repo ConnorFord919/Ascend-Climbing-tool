@@ -9,7 +9,7 @@ interface ConfirmDialogProps {
   onClose: () => void;
 }
 
-// Asks before something is deleted. Used instead of the browser's own confirm popup.
+// Asks before something is deleted or ended. Used instead of the browser's own confirm popup.
 function ConfirmDialog({ title, message, confirmLabel, onConfirm, onClose }: ConfirmDialogProps) {
   return (
     <Dialog label={title} onClose={onClose}>

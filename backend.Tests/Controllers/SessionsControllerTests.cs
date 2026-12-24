@@ -5,13 +5,12 @@ using Ascend.Api.Exceptions;
 using Ascend.Api.Tests.Fakes;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace Ascend.Api.Tests.Controllers;
 
 public class SessionsControllerTests
 {
-    private static readonly Claim Sub = new(JwtRegisteredClaimNames.Sub, "1");
+    private static readonly Claim UserId = new(ClaimTypes.NameIdentifier, "1");
 
     private static SessionsController CreateController(Exception serviceException, params Claim[] claims) =>
         new(new ThrowingSessionService(serviceException))
@@ -25,7 +24,7 @@ public class SessionsControllerTests
     private static int? StatusOf(ActionResult? result) => Assert.IsType<ObjectResult>(result).StatusCode;
 
     [Fact]
-    public async Task DeleteSession_TokenWithoutSubClaim_Returns401()
+    public async Task DeleteSession_LoginWithoutUserId_Returns401()
     {
         var controller = CreateController(new InvalidOperationException("service should not be called"));
 
@@ -35,7 +34,7 @@ public class SessionsControllerTests
     [Fact]
     public async Task MissingRecord_Returns404()
     {
-        var controller = CreateController(new NotFoundException("Session"), Sub);
+        var controller = CreateController(new NotFoundException("Session"), UserId);
 
         Assert.Equal(StatusCodes.Status404NotFound, StatusOf((await controller.GetSession(1)).Result));
         Assert.Equal(StatusCodes.Status404NotFound, StatusOf(await controller.DeleteSession(1)));
@@ -44,7 +43,7 @@ public class SessionsControllerTests
     [Fact]
     public async Task AddClimb_AlreadyInSession_Returns409()
     {
-        var controller = CreateController(new ClimbAlreadyInSessionException(), Sub);
+        var controller = CreateController(new ClimbAlreadyInSessionException(), UserId);
 
         var result = await controller.AddClimb(1, new AddSessionClimbRequest { ClimbId = 1 });
 

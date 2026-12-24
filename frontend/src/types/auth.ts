@@ -8,6 +8,7 @@ export interface User {
 
 export interface RegisterRequest {
   username: string;
+  email: string;
   password: string;
 }
 
@@ -17,12 +18,12 @@ export interface RegisterResponse {
 }
 
 export interface LoginRequest {
-  username: string;
+  // A username or an email.
+  login: string;
   password: string;
 }
 
 export interface LoginResponse {
   id: number;
   username: string;
-  token: string;
 }

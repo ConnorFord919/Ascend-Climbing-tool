@@ -3,15 +3,15 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Ascend.Api.Controllers;
 
-// Serves files kept by LocalMediaStorage. No [Authorize]: an <img> can't send the token,
-// so the link's own signature is the permission.
+// Serves files kept by LocalMediaStorage. No [Authorize]: photos are requested by <img>, from the
+// frontend's origin, so the link's own signature is the permission.
 [ApiController]
 [Route("api/media-files")]
 public class MediaFilesController : ControllerBase
 {
-    private readonly LocalMediaStorage _storage;
+    private readonly IMediaStorage _storage;
 
-    public MediaFilesController(LocalMediaStorage storage)
+    public MediaFilesController(IMediaStorage storage)
     {
         _storage = storage;
     }
@@ -20,7 +20,8 @@ public class MediaFilesController : ControllerBase
     [HttpGet("{**key}")]
     public ActionResult GetFile(string key, [FromQuery] long expires, [FromQuery] string signature)
     {
-        var path = _storage.FindFile(key, expires, signature);
+        // Nothing to serve when photos are kept elsewhere.
+        var path = (_storage as LocalMediaStorage)?.FindFile(key, expires, signature);
         if (path is null)
         {
             return NotFound();

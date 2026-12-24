@@ -5,12 +5,15 @@ import type { AuthContextValue } from "../context/AuthContext";
 export function authValue(overrides: Partial<AuthContextValue> = {}): AuthContextValue {
   return {
     user: null,
-    token: null,
     isAuthenticated: false,
     isLoading: false,
+    loadError: null,
+    retryLoad: vi.fn(),
     isSessionExpired: false,
+    register: vi.fn(),
     login: vi.fn(),
     logout: vi.fn(),
+    logoutEverywhere: vi.fn(),
     updateUser: vi.fn(),
     ...overrides,
   };

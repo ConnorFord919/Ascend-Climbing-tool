@@ -1,8 +1,14 @@
+using Ascend.Api.Auth;
+using Ascend.Api.Data;
 using Ascend.Api.Dtos.Account;
 using Ascend.Api.Exceptions;
 using Ascend.Api.Models;
 using Ascend.Api.Services;
 using Ascend.Api.Tests.Fakes;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting.Internal;
 
 namespace Ascend.Api.Tests.Services;
 
@@ -15,7 +21,8 @@ public sealed class AccountServiceTests : IDisposable
     private async Task<int> AddUserAsync(string username)
     {
         using var db = _testDb.CreateContext();
-        var user = new User { Username = username, PasswordHash = "hash" };
+        var user = TestUser.Create(username);
+        user.EmailConfirmed = true;
         db.Users.Add(user);
         await db.SaveChangesAsync();
         return user.Id;
@@ -25,7 +32,24 @@ public sealed class AccountServiceTests : IDisposable
     private async Task<T> CallAsync<T>(Func<AccountService, Task<T>> call)
     {
         using var db = _testDb.CreateContext();
-        return await call(new AccountService(db));
+        using var identity = CreateIdentity(db);
+        return await call(new AccountService(db, identity.GetRequiredService<UserManager<User>>()));
+    }
+
+    // Identity set up with the app's own rules.
+    private static ServiceProvider CreateIdentity(AppDbContext db)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(db);
+        services.AddAppIdentity(new HostingEnvironment());
+        return services.BuildServiceProvider();
+    }
+
+    private async Task<bool> IsEmailConfirmedAsync(int userId)
+    {
+        using var db = _testDb.CreateContext();
+        return (await db.Users.SingleAsync(u => u.Id == userId)).EmailConfirmed;
     }
 
     [Fact]
@@ -37,7 +61,7 @@ public sealed class AccountServiceTests : IDisposable
 
         Assert.Equal(id, account.Identity.Id);
         Assert.Equal("alice", account.Identity.Username);
-        Assert.Null(account.Identity.Email);
+        Assert.Equal("alice@example.com", account.Identity.Email);
         Assert.Equivalent(new ProfileResponse(), account.Profile);
         Assert.Equivalent(
             new PreferencesResponse
@@ -61,7 +85,7 @@ public sealed class AccountServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task UpdateIdentity_SavesUsernameAndEmail()
+    public async Task UpdateIdentity_SavesBoth_AndTheNewEmailIsUnconfirmed()
     {
         var id = await AddUserAsync("alice");
 
@@ -70,31 +94,33 @@ public sealed class AccountServiceTests : IDisposable
         var identity = (await CallAsync(s => s.GetAccountAsync(id))).Identity;
         Assert.Equal("alicia", identity.Username);
         Assert.Equal("a@example.com", identity.Email);
+        Assert.False(await IsEmailConfirmedAsync(id));
     }
 
     [Fact]
-    public async Task UpdateIdentity_KeepingOwnUsername_CanClearEmail()
+    public async Task UpdateIdentity_SameEmail_StaysConfirmed()
     {
         var id = await AddUserAsync("alice");
-        await CallAsync(s => s.UpdateIdentityAsync(id, new() { Username = "alice", Email = "a@example.com" }));
 
-        var identity = await CallAsync(s => s.UpdateIdentityAsync(id, new() { Username = "alice", Email = "" }));
+        await CallAsync(s => s.UpdateIdentityAsync(id, new() { Username = "Alice", Email = "Alice@example.com" }));
 
-        Assert.Null(identity.Email);
+        Assert.True(await IsEmailConfirmedAsync(id));
     }
 
     [Fact]
-    public async Task UpdateIdentity_UsernameOfAnotherUser_ThrowsAndChangesNothing()
+    public async Task UpdateIdentity_UsernameOrEmailOfAnotherUser_ThrowsAndChangesNothing()
     {
         var id = await AddUserAsync("alice");
         await AddUserAsync("bob");
 
         await Assert.ThrowsAsync<UsernameTakenException>(
-            () => CallAsync(s => s.UpdateIdentityAsync(id, new() { Username = "bob", Email = "a@example.com" })));
+            () => CallAsync(s => s.UpdateIdentityAsync(id, new() { Username = "BOB", Email = "a@example.com" })));
+        await Assert.ThrowsAsync<EmailTakenException>(
+            () => CallAsync(s => s.UpdateIdentityAsync(id, new() { Username = "alicia", Email = "BOB@example.com" })));
 
         var identity = (await CallAsync(s => s.GetAccountAsync(id))).Identity;
         Assert.Equal("alice", identity.Username);
-        Assert.Null(identity.Email);
+        Assert.Equal("alice@example.com", identity.Email);
     }
 
     [Fact]

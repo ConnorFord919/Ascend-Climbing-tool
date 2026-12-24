@@ -10,6 +10,7 @@ POST {{hostAddress}}/api/auth/register
 Content-Type: application/json
 
 {
+  "email": "alice@example.com",
   "username": "alice",
   "password": "password123"
 }
@@ -21,19 +22,20 @@ POST {{hostAddress}}/api/auth/register
 Content-Type: application/json
 
 {
+  "email": "alice@example.com",
   "username": "al",
   "password": "short"
 }
 
 ###
 
-# Login: correct credentials (200, returns a token). Register alice first.
-# @name login
+# Login: correct credentials (200, sets the login cookie, which the editor then sends by itself).
+# "login" can also be the email. Register alice first.
 POST {{hostAddress}}/api/auth/login
 Content-Type: application/json
 
 {
-  "username": "alice",
+  "login": "alice",
   "password": "password123"
 }
 
@@ -44,7 +46,7 @@ POST {{hostAddress}}/api/auth/login
 Content-Type: application/json
 
 {
-  "username": "alice",
+  "login": "alice",
   "password": "wrong-password"
 }
 
@@ -55,21 +57,19 @@ POST {{hostAddress}}/api/auth/login
 Content-Type: application/json
 
 {
-  "username": "nobody",
+  "login": "nobody",
   "password": "password123"
 }
 
 ###
 
-# Account: uses the token from the "login" request above (send that first). 200.
+# Account: needs the cookie from the "login" request above (send that first). 200.
 GET {{hostAddress}}/api/account/me
-Authorization: Bearer {{login.response.body.$.token}}
 
 ###
 
-# Account: update username and email (200; 409 if the username is taken)
+# Account: update username and email (200; 409 if either is taken)
 PUT {{hostAddress}}/api/account/identity
-Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -82,7 +82,6 @@ Content-Type: application/json
 # Account: replace the profile. Null or omitted fields are cleared.
 # Sends use the canonical scales: YDS for sport, Font for boulder.
 PUT {{hostAddress}}/api/account/profile
-Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -100,7 +99,6 @@ Content-Type: application/json
 
 # Account: replace the preferences. Every field is required.
 PUT {{hostAddress}}/api/account/preferences
-Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -113,7 +111,12 @@ Content-Type: application/json
 
 ###
 
-# Account: no token (401)
-GET {{hostAddress}}/api/account/me
+# Log out of this browser (204, removes the cookie)
+POST {{hostAddress}}/api/auth/logout
+
+###
+
+# Log out everywhere (204; 401 when not logged in)
+POST {{hostAddress}}/api/account/logout-everywhere
 
 ###

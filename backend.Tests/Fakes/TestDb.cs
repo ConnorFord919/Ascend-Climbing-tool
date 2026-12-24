@@ -27,11 +27,14 @@ public sealed class TestDb : IDisposable
         RunOnServer(_server, $"CREATE DATABASE {_name} TEMPLATE {TemplateName}");
     }
 
+    public string ConnectionString => ConnectionStringTo(_server, _name);
+
     // Each call gives a fresh context (like a fresh request) over the same data.
     public AppDbContext CreateContext() => CreateContext(_server, _name);
 
-    // FORCE, in case a failed test left a connection open.
-    public void Dispose() => RunOnServer(_server, $"DROP DATABASE {_name} WITH (FORCE)");
+    // FORCE, in case a failed test left a connection open. IF EXISTS, because TestApp's base
+    // class disposes twice.
+    public void Dispose() => RunOnServer(_server, $"DROP DATABASE IF EXISTS {_name} WITH (FORCE)");
 
     private static async Task<PostgreSqlContainer> StartServerAsync()
     {
@@ -49,13 +52,13 @@ public sealed class TestDb : IDisposable
     private static AppDbContext CreateContext(PostgreSqlContainer server, string database)
     {
         var options = new DbContextOptionsBuilder<AppDbContext>();
-        options.UseAppPostgres(ConnectionString(server, database));
+        options.UseAppPostgres(ConnectionStringTo(server, database));
         return new AppDbContext(options.Options);
     }
 
     // Without pooling, nothing stays connected to the template (which would stop it being
     // copied), and finished tests don't hold on to connections.
-    private static string ConnectionString(PostgreSqlContainer server, string database) =>
+    private static string ConnectionStringTo(PostgreSqlContainer server, string database) =>
         new NpgsqlConnectionStringBuilder(server.GetConnectionString())
         {
             Database = database,
@@ -64,7 +67,7 @@ public sealed class TestDb : IDisposable
 
     private static void RunOnServer(PostgreSqlContainer server, string sql)
     {
-        using var connection = new NpgsqlConnection(ConnectionString(server, "postgres"));
+        using var connection = new NpgsqlConnection(ConnectionStringTo(server, "postgres"));
         connection.Open();
         using var command = new NpgsqlCommand(sql, connection);
         command.ExecuteNonQuery();

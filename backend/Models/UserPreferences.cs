@@ -1,6 +1,6 @@
 namespace Ascend.Api.Models;
 
-// An EF Core owned type: stored as columns on Users.
+// An EF Core owned type: stored as columns on AspNetUsers.
 public class UserPreferences
 {
     public bool IsProfilePublic { get; set; } = true;

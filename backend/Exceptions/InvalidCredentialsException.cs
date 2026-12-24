@@ -1,12 +1,15 @@
+using Ascend.Api.Auth;
+
 namespace Ascend.Api.Exceptions;
 
-// Thrown for BOTH "user not found" and "wrong password". The message is fixed
-// here (no constructor overloads) so the two cases can never diverge and leak
-// which usernames exist.
+// Thrown for an unknown user, a wrong password AND a locked account. The message is
+// fixed here (no constructor overloads) so the cases can never diverge and leak which
+// accounts exist. The wait is AuthOptions.LockoutMinutes.
 public class InvalidCredentialsException : Exception
 {
     public InvalidCredentialsException()
-        : base("Invalid username or password.")
+        : base("Incorrect username, email or password. After several failed attempts, " +
+            $"wait {AuthOptions.LockoutMinutes} minutes before trying again.")
     {
     }
 }

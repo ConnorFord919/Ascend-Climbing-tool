@@ -11,10 +11,10 @@ interface IdentityFormProps {
 
 function IdentityForm({ identity, onSave }: IdentityFormProps) {
   const [username, setUsername] = useState(identity.username);
-  const [email, setEmail] = useState(identity.email ?? "");
+  const [email, setEmail] = useState(identity.email);
 
   return (
-    <SettingsCard title="Account" onSave={() => onSave({ username, email: email.trim() || null })}>
+    <SettingsCard title="Account" onSave={() => onSave({ username, email: email.trim() })}>
       <label className={labelClass}>
         Username
         <input
@@ -25,18 +25,21 @@ function IdentityForm({ identity, onSave }: IdentityFormProps) {
           required
           minLength={USERNAME_RULES.minLength}
           maxLength={USERNAME_RULES.maxLength}
+          pattern={USERNAME_RULES.pattern}
+          title={USERNAME_RULES.hint}
           className={inputClass}
         />
-        <small className="font-normal text-charcoal-brown-600">This is also the name you log in with.</small>
+        <small className="font-normal text-charcoal-brown-600">You can log in with this or your email. {USERNAME_RULES.hint}</small>
       </label>
       <label className={labelClass}>
-        Email (optional)
+        Email
         <input
           name="email"
           type="email"
           autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
+          required
           maxLength={EMAIL_RULES.maxLength}
           className={inputClass}
         />

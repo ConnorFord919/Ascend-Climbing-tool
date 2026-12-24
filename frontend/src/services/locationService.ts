@@ -2,7 +2,7 @@ import { apiClient } from "./apiClient";
 import { toError } from "./apiError";
 import type { Location } from "../types/location";
 
-// All of these rely on the request interceptor to send the stored token.
+// All of these rely on the login cookie, which apiClient sends.
 
 // The user's own locations, by name.
 export async function getLocations(): Promise<Location[]> {

@@ -4,7 +4,13 @@ export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? "http:/
 
 // Validation limits. Keep in sync with backend/Validation/ValidationRules.cs: the
 // backend is the authority, these only give the user instant feedback.
-export const USERNAME_RULES = { minLength: 3, maxLength: 32 } as const;
+export const USERNAME_RULES = {
+  minLength: 3,
+  maxLength: 32,
+  // For an input's pattern attribute, which needs the hyphen escaped.
+  pattern: "[A-Za-z0-9._+\\-]+",
+  hint: "Letters, digits and . _ + - only.",
+} as const;
 export const PASSWORD_RULES = { minLength: 8, maxLength: 128 } as const;
 export const EMAIL_RULES = { maxLength: 254 } as const;
 export const HEIGHT_CM_RULES = { min: 50, max: 280 } as const;

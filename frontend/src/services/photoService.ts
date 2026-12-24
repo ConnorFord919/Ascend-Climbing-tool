@@ -5,7 +5,7 @@ import { toError } from "./apiError";
 import type { Photo } from "../types/photo";
 import type { PhotoBlock } from "../types/session";
 
-// All of these rely on the request interceptor to send the stored token.
+// All of these rely on the login cookie, which apiClient sends.
 // Uploading again with the same uploadId is a retry: it never adds the photo twice.
 
 async function upload<T>(url: string, photo: Blob, fields: Record<string, string>): Promise<T> {

@@ -3,7 +3,7 @@ import { toError } from "./apiError";
 import type { Climb, CreateClimbRequest, LogbookEntry, SettableProjectStatus } from "../types/climb";
 import type { ClimbTimeline } from "../types/session";
 
-// All of these rely on the request interceptor to send the stored token.
+// All of these rely on the login cookie, which apiClient sends.
 
 // Every climb, projects included, newest first.
 export async function getClimbs(): Promise<Climb[]> {

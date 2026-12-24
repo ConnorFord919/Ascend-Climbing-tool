@@ -1,18 +1,12 @@
 import { useState, type SubmitEvent } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router";
+import { Link, Navigate, useNavigate } from "react-router";
 import { useAuth } from "../context/AuthContext";
-
-// Set by RegisterPage when it redirects here after a successful sign-up.
-interface LoginLocationState {
-  registeredUsername?: string;
-}
 
 function LoginPage() {
   const { login, isAuthenticated, isSessionExpired } = useAuth();
   const navigate = useNavigate();
-  const registeredUsername = (useLocation().state as LoginLocationState | null)?.registeredUsername;
 
-  const [username, setUsername] = useState(registeredUsername ?? "");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -26,7 +20,7 @@ function LoginPage() {
     setError(null);
     setIsSubmitting(true);
     try {
-      await login({ username, password });
+      await login({ login: identifier, password });
       navigate("/", { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed.");
@@ -39,14 +33,9 @@ function LoginPage() {
     <section className="mx-auto max-w-sm rounded-lg border border-charcoal-brown-200 bg-white p-6 shadow-sm">
       <h1 className="mb-4 text-2xl font-bold">Log in</h1>
 
-      {isSessionExpired && !registeredUsername && !error && (
+      {isSessionExpired && !error && (
         <p role="status" className="mb-4 rounded bg-charcoal-brown-100 px-3 py-2">
           Your session has expired. Please log in again.
-        </p>
-      )}
-      {registeredUsername && !error && (
-        <p className="mb-4 rounded bg-frozen-water-100 px-3 py-2 text-frozen-water-900">
-          Account created for {registeredUsername}. Log in below.
         </p>
       )}
       {error && (
@@ -58,12 +47,12 @@ function LoginPage() {
       {/* No length rules here: these are credentials being checked, not new data. */}
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1 font-medium">
-          Username
+          Username or email
           <input
             name="username"
             autoComplete="username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
             required
             className="rounded border border-charcoal-brown-300 px-3 py-2 font-normal focus:border-periwinkle-500 focus:ring-2 focus:ring-periwinkle-200 focus:outline-none"
           />

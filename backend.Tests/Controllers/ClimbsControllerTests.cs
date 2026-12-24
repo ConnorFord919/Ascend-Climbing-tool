@@ -6,7 +6,6 @@ using Ascend.Api.Exceptions;
 using Ascend.Api.Tests.Fakes;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace Ascend.Api.Tests.Controllers;
 
@@ -22,7 +21,7 @@ public class ClimbsControllerTests
         };
 
     [Fact]
-    public async Task CreateClimb_TokenWithoutSubClaim_Returns401()
+    public async Task CreateClimb_LoginWithoutUserId_Returns401()
     {
         var controller = CreateController(new InvalidOperationException("service should not be called"));
 
@@ -35,7 +34,7 @@ public class ClimbsControllerTests
     public async Task GetClimbs_DeletedUser_Returns401()
     {
         var controller = CreateController(
-            new UserNotFoundException(), new Claim(JwtRegisteredClaimNames.Sub, "1"));
+            new UserNotFoundException(), new Claim(ClaimTypes.NameIdentifier, "1"));
 
         var result = await controller.GetClimbs(project: true);
 
@@ -46,7 +45,7 @@ public class ClimbsControllerTests
     public async Task GetTimeline_MissingClimb_Returns404()
     {
         var controller = CreateController(
-            new NotFoundException("Climb"), new Claim(JwtRegisteredClaimNames.Sub, "1"));
+            new NotFoundException("Climb"), new Claim(ClaimTypes.NameIdentifier, "1"));
 
         var result = await controller.GetTimeline(1);
 
@@ -57,7 +56,7 @@ public class ClimbsControllerTests
     public async Task ProjectActions_NotAProject_Return409()
     {
         var controller = CreateController(
-            new NotAProjectException(), new Claim(JwtRegisteredClaimNames.Sub, "1"));
+            new NotAProjectException(), new Claim(ClaimTypes.NameIdentifier, "1"));
 
         var result = await controller.UpdateProjectStatus(1, new UpdateProjectStatusRequest());
 
@@ -71,7 +70,7 @@ public class ClimbsControllerTests
     public async Task AddPhoto_UnusableFile_Returns400()
     {
         var controller = CreateController(
-            new InvalidPhotoException("Too big."), new Claim(JwtRegisteredClaimNames.Sub, "1"));
+            new InvalidPhotoException("Too big."), new Claim(ClaimTypes.NameIdentifier, "1"));
 
         var result = await controller.AddPhoto(1, new UploadPhotoRequest());
 
@@ -82,7 +81,7 @@ public class ClimbsControllerTests
     public async Task AddPhoto_UploadUsedElsewhere_Returns409()
     {
         var controller = CreateController(
-            new UploadIdReusedException(), new Claim(JwtRegisteredClaimNames.Sub, "1"));
+            new UploadIdReusedException(), new Claim(ClaimTypes.NameIdentifier, "1"));
 
         var result = await controller.AddPhoto(1, new UploadPhotoRequest());
 

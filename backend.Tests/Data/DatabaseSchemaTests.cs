@@ -26,7 +26,7 @@ public sealed class DatabaseSchemaTests : IDisposable
     public async Task Block_TypeDoesNotFitItsMedia_IsRefused(BlockType type, bool hasMedia)
     {
         using var db = _testDb.CreateContext();
-        var user = new User { Username = "alice", PasswordHash = "hash" };
+        var user = TestUser.Create("alice");
         db.Users.Add(user);
         await db.SaveChangesAsync();
         var session = new Session { UserId = user.Id, Date = new DateOnly(2026, 12, 23) };

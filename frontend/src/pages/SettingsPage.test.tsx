@@ -50,7 +50,7 @@ describe("SettingsPage", () => {
     await renderLoaded();
 
     expect(screen.getByLabelText(/^Username/)).toHaveValue("alice");
-    expect(screen.getByLabelText(/^Email/)).toHaveValue("");
+    expect(screen.getByLabelText(/^Email/)).toHaveValue("alice@example.com");
     expect(screen.getByLabelText("Height (cm)")).toHaveValue(170);
     expect(screen.getByText("+5 cm")).toBeInTheDocument();
     expect(screen.getByLabelText("Hardest sport send")).toHaveDisplayValue("7a");
@@ -128,6 +128,19 @@ describe("SettingsPage", () => {
 
     expect(await section("Account").findByRole("alert")).toHaveTextContent("Username is already taken.");
     expect(updateUser).not.toHaveBeenCalled();
+  });
+
+  it("logs out everywhere after confirming, and shows a failure", async () => {
+    const logoutEverywhere = vi.fn().mockRejectedValue(new Error("Could not reach the server."));
+    vi.mocked(useAuth).mockReturnValue(authValue({ updateUser, logoutEverywhere }));
+    await renderLoaded();
+
+    fireEvent.click(screen.getByRole("button", { name: "Log out everywhere" }));
+    expect(logoutEverywhere).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Log out" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not reach the server.");
+    expect(logoutEverywhere).toHaveBeenCalledOnce();
   });
 
   it("switches units and grades without losing unsaved edits or altering untouched values", async () => {

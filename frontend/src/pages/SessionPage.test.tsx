@@ -144,18 +144,18 @@ describe("SessionPage", () => {
   it("restores and saves a note left unsaved by an earlier visit", async () => {
     setDraft("block.1", {
       base: { sessionClimbId: null, text: "Felt strong" },
-      value: { sessionClimbId: null, text: "Typed before the token expired" },
+      value: { sessionClimbId: null, text: "Typed before being signed out" },
     });
     await renderLoaded();
 
     const note = section("General notes").getByLabelText("Note");
-    expect(note).toHaveValue("Typed before the token expired");
+    expect(note).toHaveValue("Typed before being signed out");
     fireEvent.blur(note);
 
     await waitFor(() => expect(getDraft("block.1")).toBeNull());
     expect(sessionService.updateBlock).toHaveBeenCalledWith(1, {
       sessionClimbId: null,
-      text: "Typed before the token expired",
+      text: "Typed before being signed out",
     });
   });
 

@@ -1,30 +1,45 @@
+import type { AxiosAdapter } from "axios";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as accountService from "../services/accountService";
-import * as apiClient from "../services/apiClient";
+import { apiClient } from "../services/apiClient";
+import { ApiError } from "../services/apiError";
 import * as authService from "../services/authService";
-import { getStoredToken, setStoredToken } from "../services/tokenStorage";
 import { testAccount } from "../test/account";
+import { httpError } from "../test/httpError";
 import { AuthProvider, useAuth } from "./AuthContext";
 
 vi.mock("../services/accountService");
 vi.mock("../services/authService");
 
+const alice = { id: 1, username: "alice" };
+const signedOut = new ApiError("Unauthorized", 401);
+
 // Minimal consumer that exposes the context's state and actions to the test.
 function Probe() {
-  const { user, token, isLoading, isSessionExpired, login, logout, updateUser } = useAuth();
+  const auth = useAuth();
   return (
     <>
-      <p data-testid="user">{user?.username ?? "none"}</p>
-      <p data-testid="token">{token ?? "none"}</p>
-      <p data-testid="loading">{String(isLoading)}</p>
-      <p data-testid="expired">{String(isSessionExpired)}</p>
-      <button onClick={() => login({ username: "alice", password: "password123" })}>login</button>
-      <button onClick={logout}>logout</button>
-      <button onClick={() => updateUser({ id: 1, username: "alicia" })}>rename</button>
+      <p data-testid="user">{auth.user?.username ?? "none"}</p>
+      <p data-testid="loading">{String(auth.isLoading)}</p>
+      <p data-testid="loadError">{auth.loadError ?? "none"}</p>
+      <p data-testid="expired">{String(auth.isSessionExpired)}</p>
+      <button onClick={auth.retryLoad}>retry</button>
+      <button
+        onClick={() => void auth.register({ username: "alice", email: "alice@example.com", password: "password123" })}
+      >
+        register
+      </button>
+      <button onClick={() => void auth.login({ login: "alice", password: "password123" })}>login</button>
+      <button onClick={() => auth.logout().catch(() => {})}>logout</button>
+      <button onClick={() => auth.logoutEverywhere().catch(() => {})}>logoutEverywhere</button>
+      <button onClick={() => auth.updateUser({ id: 1, username: "alicia" })}>rename</button>
     </>
   );
 }
+
+const expectShown = (id: string, text: string) => expect(screen.getByTestId(id)).toHaveTextContent(text);
+const click = (name: string) => act(async () => fireEvent.click(screen.getByText(name)));
 
 function renderProvider() {
   render(
@@ -34,76 +49,128 @@ function renderProvider() {
   );
 }
 
-async function logIn() {
-  vi.mocked(authService.login).mockResolvedValue({ id: 1, username: "alice", token: "jwt" });
-  fireEvent.click(screen.getByText("login"));
-  await waitFor(() => expect(screen.getByTestId("user")).toHaveTextContent("alice"));
+async function renderLoaded() {
+  renderProvider();
+  await waitFor(() => expectShown("loading", "false"));
+}
+
+// Some other API call is answered with 401.
+async function receive401() {
+  const adapter: AxiosAdapter = async (config) => {
+    const error = httpError(401, null);
+    error.config = config;
+    throw error;
+  };
+  await act(async () => {
+    await apiClient.get("/climbs", { adapter }).catch(() => {});
+  });
 }
 
 describe("AuthContext", () => {
-  it("login stores the token and sets the user", async () => {
-    renderProvider();
-
-    await logIn();
-
-    expect(screen.getByTestId("token")).toHaveTextContent("jwt");
-    expect(getStoredToken()).toBe("jwt");
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(accountService.getAccount).mockRejectedValue(signedOut);
+    vi.mocked(authService.login).mockResolvedValue(alice);
+    vi.mocked(authService.register).mockResolvedValue(alice);
   });
 
-  it("logout clears the user and the stored token", async () => {
-    renderProvider();
-    await logIn();
+  it("restores the user on load when /me knows them", async () => {
+    vi.mocked(accountService.getAccount).mockResolvedValue(testAccount());
 
-    fireEvent.click(screen.getByText("logout"));
+    await renderLoaded();
 
-    expect(screen.getByTestId("user")).toHaveTextContent("none");
-    expect(getStoredToken()).toBeNull();
+    expectShown("user", "alice");
   });
 
-  it("signs out and flags the session as expired when the server rejects the token", async () => {
-    const register = vi.spyOn(apiClient, "setSessionExpiredHandler");
+  it("is simply signed out on load when /me answers 401", async () => {
+    await renderLoaded();
+
+    expectShown("user", "none");
+    expectShown("loadError", "none");
+    expectShown("expired", "false");
+  });
+
+  it("reports any other failure on load, and can retry", async () => {
+    vi.mocked(accountService.getAccount).mockRejectedValue(new ApiError("Could not reach the server."));
+    await renderLoaded();
+    expectShown("loadError", "Could not reach the server.");
+
+    vi.mocked(accountService.getAccount).mockResolvedValue(testAccount());
+    await click("retry");
+
+    expectShown("user", "alice");
+    expectShown("loadError", "none");
+  });
+
+  it.each(["login", "register"])("%s signs the user in", async (action) => {
+    await renderLoaded();
+
+    await click(action);
+
+    expectShown("user", "alice");
+  });
+
+  it("ignores the check made on load if it finishes after a login", async () => {
+    let answer!: (error: Error) => void;
+    vi.mocked(accountService.getAccount).mockReturnValue(new Promise((_, reject) => (answer = reject)));
     renderProvider();
-    await logIn();
+    await click("login");
 
-    act(() => register.mock.calls[0][0]!());
+    await act(async () => answer(signedOut));
 
-    expect(screen.getByTestId("user")).toHaveTextContent("none");
-    expect(getStoredToken()).toBeNull();
-    expect(screen.getByTestId("expired")).toHaveTextContent("true");
+    expectShown("user", "alice");
+  });
 
-    await logIn();
-    expect(screen.getByTestId("expired")).toHaveTextContent("false");
+  it("signs out as expired when a call gets a 401 and /me confirms it", async () => {
+    await renderLoaded();
+    await click("login");
+
+    await receive401();
+    expectShown("user", "none");
+    expectShown("expired", "true");
+
+    await click("login");
+    expectShown("expired", "false");
+  });
+
+  it("stays signed in when a call gets a 401 but /me doesn't", async () => {
+    await renderLoaded();
+    await click("login");
+
+    vi.mocked(accountService.getAccount).mockRejectedValue(new ApiError("Server error", 500));
+    await receive401();
+    expectShown("user", "alice");
+    expectShown("loadError", "none");
+
+    vi.mocked(accountService.getAccount).mockResolvedValue(testAccount());
+    await receive401();
+    expectShown("user", "alice");
+  });
+
+  it.each([
+    ["logout", () => vi.mocked(authService.logout)],
+    ["logoutEverywhere", () => vi.mocked(accountService.logoutEverywhere)],
+  ])("%s signs out only once the server has done it", async (action, request) => {
+    await renderLoaded();
+    await click("login");
+
+    request().mockRejectedValueOnce(new ApiError("Could not reach the server."));
+    await click(action);
+    expectShown("user", "alice");
+
+    await click(action);
+    expectShown("user", "none");
+    expectShown("expired", "false");
   });
 
   it("updateUser changes the signed-in user, but never signs anyone in", async () => {
-    renderProvider();
+    await renderLoaded();
 
-    fireEvent.click(screen.getByText("rename"));
-    expect(screen.getByTestId("user")).toHaveTextContent("none");
+    await click("rename");
+    expectShown("user", "none");
 
-    await logIn();
-    fireEvent.click(screen.getByText("rename"));
-    expect(screen.getByTestId("user")).toHaveTextContent("alicia");
-  });
-
-  it("restores the user on load when the stored token is accepted by /me", async () => {
-    setStoredToken("stored-jwt");
-    vi.mocked(accountService.getAccount).mockResolvedValue(testAccount());
-
-    renderProvider();
-
-    await waitFor(() => expect(screen.getByTestId("user")).toHaveTextContent("alice"));
-    expect(screen.getByTestId("token")).toHaveTextContent("stored-jwt");
-  });
-
-  it("purges the stored token on load when /me rejects it", async () => {
-    setStoredToken("expired-jwt");
-    vi.mocked(accountService.getAccount).mockRejectedValue(new Error("Unauthorized"));
-
-    renderProvider();
-
-    await waitFor(() => expect(screen.getByTestId("loading")).toHaveTextContent("false"));
-    expect(screen.getByTestId("user")).toHaveTextContent("none");
-    expect(getStoredToken()).toBeNull();
+    await click("login");
+    await click("rename");
+    expectShown("user", "alicia");
   });
 });

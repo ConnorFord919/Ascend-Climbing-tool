@@ -6,7 +6,7 @@ namespace Ascend.Api.Data;
 
 public static class UserQueryExtensions
 {
-    /// <exception cref="UserNotFoundException">The user was deleted after their token was issued.</exception>
+    /// <exception cref="UserNotFoundException">The user was deleted after signing in.</exception>
     public static async Task EnsureUserExistsAsync(this AppDbContext db, int userId)
     {
         if (!await db.Users.AnyAsync(u => u.Id == userId))

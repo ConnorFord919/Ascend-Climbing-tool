@@ -12,7 +12,7 @@ public class LocalMediaStorage : IMediaStorage
     private readonly TimeProvider _time;
 
     /// <param name="folder">Full path of the folder. Created when the first file is saved.</param>
-    /// <param name="secret">The app's secret. Links are signed with a key derived from it, not with it.</param>
+    /// <param name="secret">The secret that links are signed with (Media:Local:SigningKey).</param>
     /// <param name="time">The clock that links expire by.</param>
     public LocalMediaStorage(string folder, string secret, TimeProvider time)
     {

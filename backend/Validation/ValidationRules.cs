@@ -7,6 +7,11 @@ public static class ValidationRules
 {
     public const int UsernameMinLength = 3;
     public const int UsernameMaxLength = 32;
+    // No @, so a login containing one is always an email. The same set twice: Identity wants
+    // the characters, the request DTOs a pattern.
+    public const string UsernameCharacters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._+-";
+    public const string UsernamePattern = "[A-Za-z0-9._+-]+";
+    public const string UsernamePatternMessage = "Usernames can only contain letters, digits and . _ + -";
 
     public const int PasswordMinLength = 8;
     public const int PasswordMaxLength = 128;

@@ -7,7 +7,7 @@ export type UnitSystem = "metric" | "imperial";
 export interface Identity {
   id: number;
   username: string;
-  email: string | null;
+  email: string;
 }
 
 export interface Profile {
@@ -40,7 +40,7 @@ export interface AccountResponse {
 // PUT /api/account/identity
 export interface UpdateIdentityRequest {
   username: string;
-  email: string | null;
+  email: string;
 }
 
 // PUT /api/account/profile and /preferences replace the whole section.

@@ -1,16 +1,10 @@
+using Microsoft.AspNetCore.Identity;
+
 namespace Ascend.Api.Models;
 
-public class User
+// UserName, Email, PasswordHash and the rest of the login details come from IdentityUser.
+public class User : IdentityUser<int>
 {
-    public int Id { get; set; }
-
-    public string Username { get; set; } = string.Empty;
-
-    public string PasswordHash { get; set; } = string.Empty;
-
-    // Optional, set by the user in settings. Not verified and not unique.
-    public string? Email { get; set; }
-
     public UserProfile Profile { get; set; } = new();
 
     public UserPreferences Preferences { get; set; } = new();

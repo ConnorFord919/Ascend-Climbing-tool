@@ -1,6 +1,6 @@
 namespace Ascend.Api.Exceptions;
 
-// Thrown when a validly signed token refers to a user that no longer exists.
+// Thrown when a valid login refers to a user that no longer exists.
 public class UserNotFoundException : Exception
 {
     public UserNotFoundException()

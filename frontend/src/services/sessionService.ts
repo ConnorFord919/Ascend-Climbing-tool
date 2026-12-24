@@ -11,7 +11,7 @@ import type {
   UpdateSessionClimbRequest,
 } from "../types/session";
 
-// All of these rely on the request interceptor to send the stored token.
+// All of these rely on the login cookie, which apiClient sends.
 
 export async function getSessions(): Promise<SessionSummary[]> {
   try {

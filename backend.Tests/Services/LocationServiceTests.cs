@@ -58,6 +58,43 @@ public sealed class LocationServiceTests : IDisposable
         Assert.Single(await GetAsync(userId));
     }
 
+    [Fact]
+    public async Task AddLocation_IgnoresCaseButNotAccents()
+    {
+        var userId = await AddUserAsync("alice");
+        var accented = await AddAsync(userId, "École");
+
+        var otherCase = await AddAsync(userId, "éCOLE");
+        var unaccented = await AddAsync(userId, "Ecole");
+
+        Assert.Equal(accented.Id, otherCase.Id);
+        Assert.NotEqual(accented.Id, unaccented.Id);
+        Assert.Equal(2, (await GetAsync(userId)).Count);
+    }
+
+    [Fact]
+    public async Task AddLocation_SameNameAddedMeanwhile_ReturnsThatOne()
+    {
+        var userId = await AddUserAsync("alice");
+        using var db = _testDb.CreateContext();
+        var winner = new Location { UserId = userId, Name = "Castle Hill" };
+        // Another request adds it after the service's lookup but just before its insert.
+        db.SavingChanges += (_, _) =>
+        {
+            using var other = _testDb.CreateContext();
+            other.Locations.Add(winner);
+            other.SaveChanges();
+        };
+
+        var result = await new LocationService(db).AddLocationAsync(
+            userId, new SaveLocationRequest { Name = "castle hill" });
+
+        Assert.NotEqual(0, winner.Id); // the other request really did run
+        Assert.Equal(winner.Id, result.Id);
+        Assert.Equal("Castle Hill", result.Name);
+        Assert.Single(await GetAsync(userId));
+    }
+
     private async Task<LocationResponse> RenameAsync(int userId, int locationId, string name)
     {
         using var db = _testDb.CreateContext();

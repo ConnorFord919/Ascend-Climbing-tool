@@ -6,8 +6,8 @@ using Ascend.Api.Models;
 using Ascend.Api.Services;
 using Ascend.Api.Tests.Fakes;
 using Ascend.Api.Validation;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Ascend.Api.Tests.Services;
 
@@ -70,7 +70,7 @@ public sealed class PhotoTests : IDisposable
     private async Task<List<Media>> SavedMediaAsync()
     {
         using var db = _testDb.CreateContext();
-        return await db.Media.AsNoTracking().ToListAsync();
+        return await db.Media.AsNoTracking().OrderBy(m => m.Id).ToListAsync();
     }
 
     private async Task MakeOldAsync()
@@ -274,7 +274,7 @@ public sealed class PhotoTests : IDisposable
         await db.SaveChangesAsync();
         await ClimbsAsync(s => s.AddPhotoAsync(userId, climb.Id, TestMedia.Upload()));
 
-        await Assert.ThrowsAsync<SqliteException>(() => db.Climbs.Where(c => c.Id == climb.Id).ExecuteDeleteAsync());
+        await Assert.ThrowsAsync<PostgresException>(() => db.Climbs.Where(c => c.Id == climb.Id).ExecuteDeleteAsync());
     }
 
     private async Task DeleteProjectAsync(int userId, int climbId)

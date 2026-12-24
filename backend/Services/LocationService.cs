@@ -76,7 +76,7 @@ public class LocationService : ILocationService
         return new LocationResponse { Id = location.Id, Name = location.Name };
     }
 
-    // The column's NOCASE collation makes this ignore case.
+    // The column's collation makes this ignore case.
     private Task<LocationResponse?> FindByNameAsync(int userId, string name) =>
         _db.Locations
             .Where(l => l.UserId == userId && l.Name == name)

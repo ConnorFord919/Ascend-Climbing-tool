@@ -16,11 +16,12 @@ function renderHeader() {
 }
 
 describe("Header", () => {
-  it("shows log in and register links when signed out", () => {
+  it("shows the logo and the log in and register links when signed out", () => {
     vi.mocked(useAuth).mockReturnValue(authValue());
 
     renderHeader();
 
+    expect(screen.getByRole("link", { name: "Ascend" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login");
     expect(screen.getByRole("link", { name: "Register" })).toHaveAttribute("href", "/register");
   });

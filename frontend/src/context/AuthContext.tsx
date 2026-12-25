@@ -8,7 +8,8 @@ import type { LoginRequest, RegisterRequest, User } from "../types/auth";
 export interface AuthContextValue {
   user: User | null;
   isAuthenticated: boolean;
-  // True while the server is being asked who is signed in, on app load.
+  // True while the server is being asked who is signed in, on app load or on a retry.
+  // On a retry, loadError is still set.
   isLoading: boolean;
   // Why that failed, when it wasn't a clear "nobody". The user may well be signed in.
   loadError: string | null;
@@ -43,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isSignedIn.current = true;
     setUser(signedIn);
     setLoadError(null);
+    setIsLoading(false); // a check still running no longer matters
     setIsSessionExpired(false);
   }, []);
 
@@ -51,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isSignedIn.current = false;
     setUser(null);
     setLoadError(null);
+    setIsLoading(false); // a check still running no longer matters
     setIsSessionExpired(isExpired);
   }, []);
 
@@ -101,8 +104,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setUnauthorizedHandler(null);
   }, [checkSession]);
 
+  // The error stays until there is an answer, so the page can stay too.
   const retryLoad = useCallback(() => {
-    setLoadError(null);
     setIsLoading(true);
     void checkSession();
   }, [checkSession]);

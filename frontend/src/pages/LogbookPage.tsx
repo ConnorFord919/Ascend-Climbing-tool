@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import ClimbLink from "../components/climbs/ClimbLink";
 import ProjectBadge from "../components/climbs/ProjectBadge";
+import PageLoader from "../components/PageLoader";
 import { waitForSaves } from "../hooks/useAutosave";
 import * as climbService from "../services/climbService";
 import type { LogbookEntry } from "../types/climb";
@@ -40,7 +41,7 @@ function LogbookPage() {
           {error}
         </p>
       )}
-      {!entries && !error && <p className="text-charcoal-brown-600">Loading your logbook…</p>}
+      {!entries && !error && <PageLoader label="Loading your logbook…" />}
       {entries?.length === 0 && (
         <p className="text-charcoal-brown-600">No sends yet. Climbs you mark as sent in a session show up here.</p>
       )}

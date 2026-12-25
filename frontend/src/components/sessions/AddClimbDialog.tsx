@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Preferences } from "../../types/account";
 import type { Climb } from "../../types/climb";
 import type { AddSessionClimbRequest } from "../../types/session";
+import Button from "../Button";
 import AddClimbCard from "../climbs/AddClimbCard";
 import Dialog from "../Dialog";
 import { inputClass } from "../formStyles";
@@ -113,13 +114,9 @@ function AddClimbDialog({ climbs, preferences, onAdd, onClose }: AddClimbDialogP
             <ClimbGroup title="Other climbs" climbs={matches.filter((climb) => !isOngoingProject(climb))} onPick={pick} />
             {matches.length === 0 && <p className="text-charcoal-brown-600">No climbs match.</p>}
           </div>
-          <button
-            type="button"
-            onClick={() => setIsNew(true)}
-            className="cursor-pointer rounded bg-periwinkle-600 px-4 py-2 font-semibold text-white hover:bg-periwinkle-700"
-          >
+          <Button onClick={() => setIsNew(true)}>
             Log a new climb
-          </button>
+          </Button>
           <button type="button" onClick={onClose} className="cursor-pointer text-charcoal-brown-600 hover:underline">
             Cancel
           </button>

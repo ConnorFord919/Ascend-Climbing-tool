@@ -3,6 +3,7 @@ import { LOCATION_NAME_RULES } from "../../config";
 import * as locationService from "../../services/locationService";
 import type { Location } from "../../types/location";
 import { mergeLocations } from "../../utils/locations";
+import Button from "../Button";
 import { inputClass, labelClass } from "../formStyles";
 
 // The option that opens the name field instead of picking a location.
@@ -55,7 +56,9 @@ function LocationSelect({ label, value, onChange, reloadKey }: LocationSelectPro
 
   // Back to the dropdown, keeping keyboard focus here unless the user has moved on.
   function closeNewLocation() {
-    setFocusSelect(container.current?.contains(document.activeElement) ?? false);
+    // The Add button loses the focus to the page itself when it's disabled for the save.
+    const focused = document.activeElement;
+    setFocusSelect(focused === document.body || (container.current?.contains(focused) ?? false));
     setIsAdding(false);
   }
 
@@ -148,6 +151,10 @@ function NewLocation({ onAdd, onCancel }: NewLocationProps) {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not add the location.");
       setIsSaving(false);
+      // Disabling the Add button dropped its focus; go back to the name, which may need changing.
+      if (document.activeElement === document.body) {
+        input.current?.focus();
+      }
     }
   }
 
@@ -177,13 +184,9 @@ function NewLocation({ onAdd, onCancel }: NewLocationProps) {
         </p>
       )}
       <div className="flex gap-4 text-sm">
-        <button
-          type="button"
-          onClick={() => void add()}
-          className="cursor-pointer font-semibold text-periwinkle-600 hover:underline"
-        >
-          {isSaving ? "Adding…" : "Add location"}
-        </button>
+        <Button variant="link" onClick={() => void add()} isLoading={isSaving} loadingLabel="Adding…">
+          Add location
+        </Button>
         {!isSaving && (
           <button type="button" onClick={onCancel} className="cursor-pointer text-charcoal-brown-600 hover:underline">
             Cancel new location

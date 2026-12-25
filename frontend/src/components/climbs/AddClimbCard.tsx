@@ -3,6 +3,7 @@ import { CLIMB_NAME_RULES } from "../../config";
 import type { Preferences } from "../../types/account";
 import type { CreateClimbRequest, Discipline } from "../../types/climb";
 import { boulderGradeOptions, sportGradeOptions } from "../../utils/grades";
+import Button from "../Button";
 import { inputClass, labelClass } from "../formStyles";
 import LocationSelect from "../locations/LocationSelect";
 import Toggle from "../Toggle";
@@ -128,12 +129,9 @@ function AddClimbCard({ preferences, onAdd, defaultIsProject = true, onCancel }:
         {isProject && (
           <p className="text-sm text-charcoal-brown-600">You can add photos on the project's page afterwards.</p>
         )}
-        <button
-          type="submit"
-          className="cursor-pointer rounded bg-periwinkle-600 px-4 py-2 font-semibold text-white hover:bg-periwinkle-700 disabled:cursor-default disabled:opacity-60"
-        >
-          {isSaving ? "Adding…" : "Add climb"}
-        </button>
+        <Button type="submit" isLoading={isSaving} loadingLabel="Adding…">
+          Add climb
+        </Button>
         {onCancel && (
           <button type="button" onClick={onCancel} className="cursor-pointer text-charcoal-brown-600 hover:underline">
             Cancel

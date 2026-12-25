@@ -5,13 +5,15 @@ interface DropdownMenuProps {
   buttonClass: string;
   // Needed when the button shows only a symbol.
   buttonLabel?: string;
+  // Tells screen readers that a choice is being carried out.
+  isBusy?: boolean;
   // The menu's <li> items, each a link or button. Choosing one closes the menu.
   children: ReactNode;
 }
 
 // A button that opens a list of links or actions below it. The list extends to the left,
 // so the button belongs at the right-hand end of its row.
-function DropdownMenu({ button, buttonClass, buttonLabel, children }: DropdownMenuProps) {
+function DropdownMenu({ button, buttonClass, buttonLabel, isBusy = false, children }: DropdownMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -62,6 +64,7 @@ function DropdownMenu({ button, buttonClass, buttonLabel, children }: DropdownMe
         type="button"
         aria-expanded={isOpen}
         aria-label={buttonLabel}
+        aria-busy={isBusy}
         onClick={() => setIsOpen((open) => !open)}
         className={buttonClass}
       >

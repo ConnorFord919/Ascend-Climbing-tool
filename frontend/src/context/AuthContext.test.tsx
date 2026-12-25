@@ -95,10 +95,15 @@ describe("AuthContext", () => {
     await renderLoaded();
     expectShown("loadError", "Could not reach the server.");
 
-    vi.mocked(accountService.getAccount).mockResolvedValue(testAccount());
+    let answer!: (account: ReturnType<typeof testAccount>) => void;
+    vi.mocked(accountService.getAccount).mockReturnValue(new Promise((resolve) => (answer = resolve)));
     await click("retry");
+    expectShown("loading", "true");
+    expectShown("loadError", "Could not reach the server."); // until there is an answer
 
+    await act(async () => answer(testAccount()));
     expectShown("user", "alice");
+    expectShown("loading", "false");
     expectShown("loadError", "none");
   });
 
@@ -118,6 +123,23 @@ describe("AuthContext", () => {
 
     await act(async () => answer(signedOut));
 
+    expectShown("user", "alice");
+  });
+
+  it("stops loading at once when the user logs in during a retry", async () => {
+    vi.mocked(accountService.getAccount).mockRejectedValue(new ApiError("Could not reach the server."));
+    await renderLoaded();
+    let answer!: (error: Error) => void;
+    vi.mocked(accountService.getAccount).mockReturnValue(new Promise((_, reject) => (answer = reject)));
+    await click("retry");
+    expectShown("loading", "true");
+
+    await click("login");
+    expectShown("loading", "false");
+    expectShown("user", "alice");
+
+    await act(async () => answer(signedOut));
+    expectShown("loading", "false");
     expectShown("user", "alice");
   });
 

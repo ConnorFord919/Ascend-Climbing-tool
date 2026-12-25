@@ -1,4 +1,5 @@
 import { useState, type ReactNode, type SubmitEvent } from "react";
+import Button from "../Button";
 
 interface SettingsCardProps {
   title: string;
@@ -48,12 +49,9 @@ function SettingsCard({ title, onSave, children }: SettingsCardProps) {
       <fieldset disabled={isSaving} className="flex flex-col gap-4">
         {children}
         <div className="flex items-center gap-3">
-          <button
-            type="submit"
-            className="cursor-pointer rounded bg-periwinkle-600 px-4 py-2 font-semibold text-white hover:bg-periwinkle-700 disabled:cursor-default disabled:opacity-60"
-          >
-            {isSaving ? "Saving…" : "Save"}
-          </button>
+          <Button type="submit" isLoading={isSaving} loadingLabel="Saving…">
+            Save
+          </Button>
           <span role="status" className="text-frozen-water-800">
             {isSaved ? "Saved." : ""}
           </span>

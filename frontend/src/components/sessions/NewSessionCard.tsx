@@ -2,6 +2,7 @@ import { useState, type SubmitEvent } from "react";
 import { SESSION_TITLE_RULES } from "../../config";
 import type { SaveSessionRequest } from "../../types/session";
 import { todayLocal } from "../../utils/dates";
+import Button from "../Button";
 import { inputClass, labelClass } from "../formStyles";
 import LocationSelect from "../locations/LocationSelect";
 
@@ -71,12 +72,9 @@ function NewSessionCard({ onCreate }: NewSessionCardProps) {
           />
         </label>
         <LocationSelect label="Location (optional)" value={locationId} onChange={setLocationId} />
-        <button
-          type="submit"
-          className="cursor-pointer rounded bg-periwinkle-600 px-4 py-2 font-semibold text-white hover:bg-periwinkle-700 disabled:cursor-default disabled:opacity-60"
-        >
-          {isSaving ? "Starting…" : "Start session"}
-        </button>
+        <Button type="submit" isLoading={isSaving} loadingLabel="Starting…">
+          Start session
+        </Button>
       </fieldset>
     </form>
   );

@@ -39,3 +39,6 @@ export const PHOTO_UPLOAD_TIMEOUT_MS = 60_000;
 
 // How long after the last change the session editor saves.
 export const AUTOSAVE_DELAY_MS = 800;
+
+// How long a page loads before its spinner or skeleton appears, so fast loads don't flash one.
+export const LOADER_DELAY_MS = 200;

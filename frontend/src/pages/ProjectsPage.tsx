@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
+import Button from "../components/Button";
 import AddClimbCard from "../components/climbs/AddClimbCard";
 import ClimbLink from "../components/climbs/ClimbLink";
 import ProjectMenu from "../components/climbs/ProjectMenu";
 import ProjectStatusTabs from "../components/climbs/ProjectStatusTabs";
 import Dialog from "../components/Dialog";
+import PageLoader from "../components/PageLoader";
 import { waitForSaves } from "../hooks/useAutosave";
 import * as accountService from "../services/accountService";
 import * as climbService from "../services/climbService";
@@ -115,13 +117,7 @@ function ProjectsPage() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-bold">Projects</h1>
         {data && (
-          <button
-            type="button"
-            onClick={() => setIsAdding(true)}
-            className="cursor-pointer rounded bg-periwinkle-600 px-4 py-2 font-semibold text-white hover:bg-periwinkle-700"
-          >
-            Add a climb
-          </button>
+          <Button onClick={() => setIsAdding(true)}>Add a climb</Button>
         )}
       </div>
 
@@ -130,7 +126,7 @@ function ProjectsPage() {
           {error}
         </p>
       )}
-      {!data && !error && <p className="text-charcoal-brown-600">Loading your projects…</p>}
+      {!data && !error && <PageLoader label="Loading your projects…" />}
       {data && (
         <>
           <ProjectStatusTabs

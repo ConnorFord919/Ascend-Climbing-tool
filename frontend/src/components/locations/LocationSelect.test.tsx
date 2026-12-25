@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as locationService from "../../services/locationService";
@@ -74,6 +74,31 @@ describe("LocationSelect", () => {
     ]);
   });
 
+  it.each([
+    ["returns focus to the dropdown", null, "Location"],
+    ["leaves focus where the user has moved it", "Save", "Save"],
+  ])("%s after adding with the button", async (_, movedTo, expected) => {
+    let finishAdd = () => {};
+    vi.mocked(locationService.addLocation).mockImplementation(
+      () => new Promise((resolve) => (finishAdd = () => resolve({ id: 3, name: "Gym" }))),
+    );
+    render(<Harness />);
+    fireEvent.change(await openNewLocation(), { target: { value: "Gym" } });
+    const add = screen.getByRole("button", { name: "Add location" });
+    add.focus();
+    fireEvent.click(add);
+    expect(add).toBeDisabled();
+    add.blur(); // browsers do this when a button is disabled, but jsdom doesn't
+    if (movedTo) {
+      screen.getByRole("button", { name: movedTo }).focus();
+    }
+
+    await act(async () => finishAdd());
+
+    expect(screen.getByLabelText("Location")).toHaveDisplayValue("Gym");
+    expect(document.activeElement).toHaveAccessibleName(expected);
+  });
+
   it("keeps a location added while an older reload is still running", async () => {
     let finishReload = () => {};
     const { rerender } = render(<Harness reloadKey={1} />);
@@ -116,6 +141,30 @@ describe("LocationSelect", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Offline.");
     expect(input).toHaveValue("Gym");
+  });
+
+  it.each([
+    ["returns focus to the name", null, "New location"],
+    ["leaves focus where the user has moved it", "Save", "Save"],
+  ])("%s when adding with the button fails", async (_, movedTo, expected) => {
+    let failAdd = () => {};
+    vi.mocked(locationService.addLocation).mockImplementation(
+      () => new Promise((_, reject) => (failAdd = () => reject(new Error("Offline.")))),
+    );
+    render(<Harness />);
+    fireEvent.change(await openNewLocation(), { target: { value: "Gym" } });
+    const add = screen.getByRole("button", { name: "Add location" });
+    add.focus();
+    fireEvent.click(add);
+    add.blur(); // browsers do this when a button is disabled, but jsdom doesn't
+    if (movedTo) {
+      screen.getByRole("button", { name: movedTo }).focus();
+    }
+
+    await act(async () => failAdd());
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Offline.");
+    expect(document.activeElement).toHaveAccessibleName(expected);
   });
 
   it("offers a retry when the list can't be loaded", async () => {

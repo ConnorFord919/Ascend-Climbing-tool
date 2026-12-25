@@ -4,6 +4,7 @@ import { useAutosave } from "../../hooks/useAutosave";
 import type { Block, SaveBlockRequest } from "../../types/session";
 import AutoGrowTextarea from "../AutoGrowTextarea";
 import ConfirmDialog from "../ConfirmDialog";
+import { CrossIcon } from "../icons";
 import PhotoThumbnail from "../photos/PhotoThumbnail";
 import SaveIndicator from "./SaveIndicator";
 
@@ -109,6 +110,7 @@ function BlockEditor({ block, sections, autoFocus, onSave, onDelete }: BlockEdit
         <button
           type="button"
           aria-label={`Delete ${noun}`}
+          title={`Delete ${noun}`}
           onClick={() => {
             if (!isPhoto && draft.text.trim() === "") {
               onDelete();
@@ -116,9 +118,9 @@ function BlockEditor({ block, sections, autoFocus, onSave, onDelete }: BlockEdit
               setIsConfirming(true);
             }
           }}
-          className="cursor-pointer rounded hover:text-red-700 hover:underline"
+          className="cursor-pointer rounded p-1 hover:text-red-600 focus-visible:ring-2 focus-visible:ring-periwinkle-500 focus-visible:outline-none"
         >
-          Delete
+          <CrossIcon />
         </button>
       </div>
       {isConfirming && (

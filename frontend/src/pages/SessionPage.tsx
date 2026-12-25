@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import ConfirmDialog from "../components/ConfirmDialog";
+import { iconButtonClass, trashButtonClass } from "../components/formStyles";
+import { BackIcon, TrashIcon } from "../components/icons";
 import AddClimbDialog from "../components/sessions/AddClimbDialog";
 import type { NoteSection } from "../components/sessions/BlockEditor";
 import BlockList, { type BlockActions } from "../components/sessions/BlockList";
@@ -25,6 +27,19 @@ interface LoadedData {
   session: Session;
   preferences: Preferences;
   climbs: Climb[]; // all the user's climbs, newest first
+}
+
+function BackLink() {
+  return (
+    <Link
+      to="/sessions"
+      aria-label="All sessions"
+      title="All sessions"
+      className={`${iconButtonClass} text-periwinkle-600 hover:bg-periwinkle-50 hover:text-periwinkle-700`}
+    >
+      <BackIcon />
+    </Link>
+  );
 }
 
 // Loads the session, then hands over to the workspace.
@@ -58,9 +73,8 @@ function SessionPage() {
 
   return (
     <section className="mx-auto max-w-3xl">
-      <Link to="/sessions" className="mb-4 inline-block text-periwinkle-600 hover:underline">
-        ← All sessions
-      </Link>
+      {/* Once loaded, the session's card has its own. */}
+      {(error || data?.session.id !== sessionId) && <BackLink />}
       {error && (
         <p role="alert" className="rounded bg-red-100 px-3 py-2 text-red-700">
           {error}
@@ -123,8 +137,9 @@ function SessionWorkspace({ initial }: { initial: LoadedData }) {
   }
 
   async function saveDetails(request: SaveSessionRequest) {
-    const { date, title, locationId, locationName } = await sessionService.updateSession(session.id, request);
-    setSession((current) => ({ ...current, date, title, locationId, locationName }));
+    const saved = await sessionService.updateSession(session.id, request);
+    // The notes and climbs save separately, so the ones here may be newer.
+    setSession(({ blocks, climbs }) => ({ ...saved, blocks, climbs }));
   }
 
   async function saveEntry(id: number, request: UpdateSessionClimbRequest) {
@@ -200,6 +215,19 @@ function SessionWorkspace({ initial }: { initial: LoadedData }) {
       )}
 
       <article className="flex flex-col gap-8 rounded-lg border border-charcoal-brown-200 bg-white p-4 shadow-sm sm:p-10">
+        <div className="-mb-4 flex justify-between">
+          <BackLink />
+          <button
+            type="button"
+            aria-label="Delete session"
+            title="Delete session"
+            onClick={deleteSession}
+            className={trashButtonClass}
+          >
+            <TrashIcon />
+          </button>
+        </div>
+
         {/* The popup can add locations, so the list is loaded again when it closes. */}
         <SessionDetails session={session} onSave={saveDetails} locationsKey={isAddingClimb} />
 
@@ -242,14 +270,6 @@ function SessionWorkspace({ initial }: { initial: LoadedData }) {
           + Add climb
         </button>
       </article>
-
-      <button
-        type="button"
-        onClick={deleteSession}
-        className="mt-6 cursor-pointer text-sm text-red-700 hover:underline"
-      >
-        Delete session
-      </button>
 
       {confirmation && (
         <ConfirmDialog

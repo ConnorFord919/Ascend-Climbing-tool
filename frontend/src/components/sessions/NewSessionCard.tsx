@@ -22,7 +22,18 @@ function NewSessionCard({ onCreate }: NewSessionCardProps) {
     setError(null);
     setIsSaving(true);
     try {
-      await onCreate({ date, title: title.trim() || null, locationId });
+      await onCreate({
+        date,
+        title: title.trim() || null,
+        locationId,
+        // Filled in on the session's own page.
+        rating: null,
+        durationMinutes: null,
+        startTime: null,
+        temperature: null,
+        humidity: null,
+        friction: null,
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create the session.");
     } finally {

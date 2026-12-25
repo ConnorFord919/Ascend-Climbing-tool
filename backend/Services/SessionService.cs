@@ -34,6 +34,7 @@ public class SessionService : ISessionService
                 Date = s.Date,
                 Title = s.Title,
                 LocationName = s.Location == null ? null : s.Location.Name,
+                DurationMinutes = s.DurationMinutes,
                 ClimbCount = s.Climbs.Count,
                 SentCount = s.Climbs.Count(sc => sc.Sent),
             })
@@ -58,6 +59,12 @@ public class SessionService : ISessionService
             Date = request.Date!.Value,
             Title = request.Title,
             Location = await _db.FindLocationAsync(userId, request.LocationId),
+            Rating = request.Rating,
+            DurationMinutes = request.DurationMinutes,
+            StartTime = request.StartTime,
+            Temperature = request.Temperature,
+            Humidity = request.Humidity,
+            Friction = request.Friction,
             Blocks = [new Block { Type = BlockType.Text, CreatedAt = now }],
             CreatedAt = now,
             UpdatedAt = now,
@@ -76,6 +83,12 @@ public class SessionService : ISessionService
         session.Date = request.Date!.Value;
         session.Title = request.Title;
         session.Location = await _db.FindLocationAsync(userId, request.LocationId);
+        session.Rating = request.Rating;
+        session.DurationMinutes = request.DurationMinutes;
+        session.StartTime = request.StartTime;
+        session.Temperature = request.Temperature;
+        session.Humidity = request.Humidity;
+        session.Friction = request.Friction;
         session.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
 
@@ -362,6 +375,12 @@ public class SessionService : ISessionService
             Title = session.Title,
             LocationId = session.LocationId,
             LocationName = session.Location?.Name,
+            Rating = session.Rating,
+            DurationMinutes = session.DurationMinutes,
+            StartTime = session.StartTime,
+            Temperature = session.Temperature,
+            Humidity = session.Humidity,
+            Friction = session.Friction,
             Blocks = blocks[null].ToResponses(_storage),
             Climbs = session.Climbs
                 .OrderBy(sc => sc.Position).ThenBy(sc => sc.Id)

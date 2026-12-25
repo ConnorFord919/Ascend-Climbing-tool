@@ -30,13 +30,31 @@ describe("SessionsPage", () => {
 
   it("lists sessions with links to their workspace", async () => {
     vi.mocked(sessionService.getSessions).mockResolvedValue([
-      { id: 5, date: "2026-12-23", title: null, locationName: "Castle Hill", climbCount: 3, sentCount: 1 },
+      {
+        id: 5,
+        date: "2026-12-23",
+        title: null,
+        locationName: "Castle Hill",
+        durationMinutes: 150,
+        climbCount: 3,
+        sentCount: 1,
+      },
+      {
+        id: 4,
+        date: "2026-12-20",
+        title: "No length",
+        locationName: "Gym",
+        durationMinutes: null,
+        climbCount: 0,
+        sentCount: 0,
+      },
     ]);
     renderPage();
 
     const link = await screen.findByRole("link", { name: /Untitled session/ });
     expect(link).toHaveAttribute("href", "/sessions/5");
-    expect(link).toHaveTextContent(/Castle Hill.*3 climbs.*1 sent/);
+    expect(link).toHaveTextContent(/Castle Hill · 2h 30m.*3 climbs.*1 sent/);
+    expect(screen.getByRole("link", { name: /No length/ })).toHaveTextContent(/Gym(?! ·)/);
   });
 
   it("creates a session dated today and opens it", async () => {
@@ -51,6 +69,12 @@ describe("SessionsPage", () => {
       date: todayLocal(),
       title: "Evening",
       locationId: null,
+      rating: null,
+      durationMinutes: null,
+      startTime: null,
+      temperature: null,
+      humidity: null,
+      friction: null,
     });
   });
 

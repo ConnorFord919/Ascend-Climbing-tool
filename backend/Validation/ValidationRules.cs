@@ -32,6 +32,10 @@ public static class ValidationRules
     public const int ClimbNameMaxLength = 100;
 
     public const int SessionTitleMaxLength = 100;
+    public const int SessionRatingMin = 1;
+    public const int SessionRatingMax = 5;
+    public const int SessionDurationMinMinutes = 1;
+    public const int SessionDurationMaxMinutes = 24 * 60;
     public const int SessionClimbMaxAttempts = 999;
     public const int HighPointMaxLength = 200;
     public const int BlockTextMaxLength = 10_000;

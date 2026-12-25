@@ -95,6 +95,54 @@ public sealed class SessionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SessionRatingAndTimes_CanBeSetShownAndCleared()
+    {
+        var userId = await AddUserAsync("alice");
+        var start = new TimeOnly(23, 30);
+        var session = await CallAsync(s => s.CreateSessionAsync(
+            userId, new SaveSessionRequest { Date = Today, Rating = 4, DurationMinutes = 150, StartTime = start }));
+
+        var saved = await CallAsync(s => s.GetSessionAsync(userId, session.Id));
+        Assert.Equal((4, 150, start), (saved.Rating, saved.DurationMinutes, saved.StartTime));
+        Assert.Equal(150, Assert.Single(await CallAsync(s => s.GetSessionsAsync(userId))).DurationMinutes);
+
+        await CallAsync(s => s.UpdateSessionAsync(
+            userId, session.Id, new SaveSessionRequest { Date = Today, Rating = 2, DurationMinutes = 90 }));
+
+        saved = await CallAsync(s => s.GetSessionAsync(userId, session.Id));
+        Assert.Equal((2, 90, null), (saved.Rating, saved.DurationMinutes, saved.StartTime));
+
+        await CallAsync(s => s.UpdateSessionAsync(userId, session.Id, new SaveSessionRequest { Date = Today }));
+
+        saved = await CallAsync(s => s.GetSessionAsync(userId, session.Id));
+        Assert.Null(saved.Rating);
+        Assert.Null(saved.DurationMinutes);
+    }
+
+    [Fact]
+    public async Task SessionConditions_CanBeSetChangedAndCleared()
+    {
+        var userId = await AddUserAsync("alice");
+        var session = await CallAsync(s => s.CreateSessionAsync(userId, new SaveSessionRequest
+        {
+            Date = Today,
+            Temperature = Temperature.Cold,
+            Humidity = Humidity.Humid,
+            Friction = Friction.Poor,
+        }));
+
+        var saved = await CallAsync(s => s.GetSessionAsync(userId, session.Id));
+        Assert.Equal(
+            (Temperature.Cold, Humidity.Humid, Friction.Poor), (saved.Temperature, saved.Humidity, saved.Friction));
+
+        await CallAsync(s => s.UpdateSessionAsync(
+            userId, session.Id, new SaveSessionRequest { Date = Today, Temperature = Temperature.Hot }));
+
+        saved = await CallAsync(s => s.GetSessionAsync(userId, session.Id));
+        Assert.Equal((Temperature.Hot, null, null), (saved.Temperature, saved.Humidity, saved.Friction));
+    }
+
+    [Fact]
     public async Task AnotherUsersLocation_IsNotFound()
     {
         var alice = await AddUserAsync("alice");

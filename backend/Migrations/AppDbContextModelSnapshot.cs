@@ -208,8 +208,26 @@ namespace Ascend.Api.Migrations
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
+                    b.Property<int?>("DurationMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Friction")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Humidity")
+                        .HasColumnType("text");
+
                     b.Property<int?>("LocationId")
                         .HasColumnType("integer");
+
+                    b.Property<int?>("Rating")
+                        .HasColumnType("integer");
+
+                    b.Property<TimeOnly?>("StartTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<string>("Temperature")
+                        .HasColumnType("text");
 
                     b.Property<string>("Title")
                         .HasMaxLength(100)
@@ -227,7 +245,14 @@ namespace Ascend.Api.Migrations
 
                     b.HasIndex("UserId", "Date");
 
-                    b.ToTable("Sessions");
+                    b.ToTable("Sessions", t =>
+                        {
+                            t.HasCheckConstraint("CK_Sessions_DurationMinutes", "\"DurationMinutes\" BETWEEN 1 AND 1440");
+
+                            t.HasCheckConstraint("CK_Sessions_Rating", "\"Rating\" BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("CK_Sessions_StartTime", "\"StartTime\" IS NULL OR \"DurationMinutes\" IS NOT NULL");
+                        });
                 });
 
             modelBuilder.Entity("Ascend.Api.Models.SessionClimb", b =>

@@ -11,7 +11,7 @@ import { testAccount } from "../test/account";
 import { testClimb } from "../test/climb";
 import { pickPhotos, testPhoto } from "../test/photo";
 import { testSession, testSessionClimb } from "../test/session";
-import type { Session } from "../types/session";
+import type { SaveSessionRequest, Session } from "../types/session";
 import SessionPage from "./SessionPage";
 
 vi.mock("../services/accountService");
@@ -20,6 +20,19 @@ vi.mock("../services/locationService");
 vi.mock("../services/photoService");
 vi.mock("../services/sessionService");
 vi.mock("../utils/compressPhoto", () => ({ compressPhoto: async (file: File) => file }));
+
+// What is saved for testSession() when nothing has been edited.
+const DETAILS: SaveSessionRequest = {
+  date: "2026-12-23",
+  title: "Evening at the crag",
+  locationId: null,
+  rating: null,
+  durationMinutes: null,
+  startTime: null,
+  temperature: null,
+  humidity: null,
+  friction: null,
+};
 
 async function renderLoaded(session: Session = testSession()) {
   vi.mocked(sessionService.getSession).mockResolvedValue(session);
@@ -65,6 +78,7 @@ describe("SessionPage", () => {
 
     expect(section("General notes").getByLabelText("Note")).toHaveValue("Felt strong");
     expect(section("The Slab").getByLabelText("Note")).toHaveValue("Heel hook");
+    expect(screen.getByRole("link", { name: "All sessions" })).toHaveAttribute("href", "/sessions");
   });
 
   it("saves the title and a note as they're edited", async () => {
@@ -75,12 +89,47 @@ describe("SessionPage", () => {
 
     await waitFor(() =>
       expect(sessionService.updateSession).toHaveBeenCalledWith(5, {
-        date: "2026-12-23",
+        ...DETAILS,
         title: "Morning",
-        locationId: null,
       }),
     );
     expect(sessionService.updateBlock).toHaveBeenCalledWith(100, { sessionClimbId: 10, text: "Toe hook" });
+  });
+
+  it("saves the rating and times along with the other details", async () => {
+    await renderLoaded();
+
+    fireEvent.click(screen.getByRole("radio", { name: "4 stars" }));
+    await waitFor(() =>
+      expect(sessionService.updateSession).toHaveBeenLastCalledWith(5, { ...DETAILS, rating: 4 }),
+    );
+
+    fireEvent.click(screen.getByRole("switch", { name: "Set specific times" }));
+    fireEvent.blur(screen.getByRole("switch", { name: "Set specific times" }));
+    await waitFor(() =>
+      expect(sessionService.updateSession).toHaveBeenLastCalledWith(5, {
+        ...DETAILS,
+        rating: 4,
+        durationMinutes: 120,
+        startTime: "12:00",
+      }),
+    );
+  });
+
+  it("saves conditions at once, and keeps climbs the server's answer doesn't have", async () => {
+    vi.mocked(sessionService.updateSession).mockImplementation(async (_id, request) =>
+      testSession({ ...request, blocks: [], climbs: [] }),
+    );
+    await renderLoaded();
+
+    fireEvent.click(screen.getByRole("button", { name: "+ Add conditions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cold" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add conditions" }));
+
+    expect(sessionService.updateSession).toHaveBeenCalledWith(5, { ...DETAILS, temperature: "cold" });
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    expect(section("General notes").getByLabelText("Note")).toHaveValue("Felt strong");
+    expect(section("The Slab").getByLabelText("Note")).toHaveValue("Heel hook");
   });
 
   it("saves a newly added location without losing a title typed meanwhile", async () => {
@@ -102,7 +151,7 @@ describe("SessionPage", () => {
     fireEvent.blur(select);
     await waitFor(() =>
       expect(sessionService.updateSession).toHaveBeenLastCalledWith(5, {
-        date: "2026-12-23",
+        ...DETAILS,
         title: "Morning",
         locationId: 7,
       }),

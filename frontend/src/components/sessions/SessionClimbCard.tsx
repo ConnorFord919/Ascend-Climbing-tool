@@ -3,7 +3,8 @@ import { ATTEMPTS_RULES, HIGH_POINT_RULES } from "../../config";
 import { useAutosave } from "../../hooks/useAutosave";
 import type { SessionClimb, UpdateSessionClimbRequest } from "../../types/session";
 import ProjectBadge from "../climbs/ProjectBadge";
-import { inputClass } from "../formStyles";
+import { inputClass, trashButtonClass } from "../formStyles";
+import { TrashIcon } from "../icons";
 import Toggle from "../Toggle";
 import SaveIndicator from "./SaveIndicator";
 
@@ -63,10 +64,11 @@ function SessionClimbCard({ entry, onSave, onReopenProject, onRemove, children }
         <button
           type="button"
           aria-label={`Remove ${climb.name} from this session`}
+          title="Remove from this session"
           onClick={onRemove}
-          className="shrink-0 cursor-pointer text-sm text-charcoal-brown-600 hover:text-red-700 hover:underline"
+          className={trashButtonClass}
         >
-          Remove
+          <TrashIcon />
         </button>
       </div>
 

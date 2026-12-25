@@ -30,12 +30,23 @@ export interface SessionClimb {
   blocks: Block[];
 }
 
-export interface Session {
+// How it was on the day, with at most one of each kind. Null: not set.
+export interface Conditions {
+  temperature: "cold" | "cool" | "moderate" | "warm" | "hot" | null;
+  humidity: "dry" | "moderate" | "humid" | null;
+  friction: "good" | "average" | "poor" | null;
+}
+
+export interface Session extends Conditions {
   id: number;
   date: string; // the user's local date, as yyyy-mm-dd
   title: string | null;
   locationId: number | null; // one of the user's own locations
   locationName: string | null;
+  rating: number | null; // 1 to 5 stars; null: unrated
+  durationMinutes: number | null;
+  // Local time as hh:mm, only set along with durationMinutes. The end is never stored.
+  startTime: string | null;
   blocks: Block[]; // general notes only
   climbs: SessionClimb[];
 }
@@ -45,6 +56,7 @@ export interface SessionSummary {
   date: string;
   title: string | null;
   locationName: string | null;
+  durationMinutes: number | null;
   climbCount: number;
   sentCount: number;
 }
@@ -65,7 +77,10 @@ export interface ClimbTimeline {
 }
 
 // POST /api/sessions and PUT /api/sessions/{id}
-export type SaveSessionRequest = Pick<Session, "date" | "title" | "locationId">;
+export type SaveSessionRequest = Pick<
+  Session,
+  "date" | "title" | "locationId" | "rating" | "durationMinutes" | "startTime" | keyof Conditions
+>;
 
 // POST /api/sessions/{id}/climbs
 export type AddSessionClimbRequest = { climbId: number } | { newClimb: CreateClimbRequest };

@@ -1,5 +1,6 @@
 import { useState, type SubmitEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
+import Button from "../components/Button";
 import { useAuth } from "../context/AuthContext";
 
 function LoginPage() {
@@ -69,13 +70,9 @@ function LoginPage() {
             className="rounded border border-charcoal-brown-300 px-3 py-2 font-normal focus:border-periwinkle-500 focus:ring-2 focus:ring-periwinkle-200 focus:outline-none"
           />
         </label>
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="cursor-pointer rounded bg-periwinkle-600 py-2 font-semibold text-white hover:bg-periwinkle-700 disabled:cursor-default disabled:opacity-60"
-        >
-          {isSubmitting ? "Logging in…" : "Log in"}
-        </button>
+        <Button type="submit" isLoading={isSubmitting} loadingLabel="Logging in…">
+          Log in
+        </Button>
       </form>
 
       <p className="mt-4 text-sm">

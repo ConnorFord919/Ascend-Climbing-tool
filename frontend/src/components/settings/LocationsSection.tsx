@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import * as locationService from "../../services/locationService";
 import type { Location } from "../../types/location";
 import { mergeLocations } from "../../utils/locations";
+import Button from "../Button";
 import LocationDialog from "../locations/LocationDialog";
+import PageLoader from "../PageLoader";
 
 // The user's saved locations, shown below the profile form. Each is added or renamed in a popup.
 function LocationsSection() {
@@ -48,13 +50,9 @@ function LocationsSection() {
           My locations
         </h2>
         {locations && (
-          <button
-            type="button"
-            onClick={() => setEditing("new")}
-            className="cursor-pointer rounded bg-periwinkle-600 px-4 py-2 font-semibold text-white hover:bg-periwinkle-700"
-          >
+          <Button onClick={() => setEditing("new")}>
             + Add location
-          </button>
+          </Button>
         )}
       </div>
 
@@ -63,7 +61,7 @@ function LocationsSection() {
           {error}
         </p>
       )}
-      {!locations && !error && <p className="text-charcoal-brown-600">Loading your locations…</p>}
+      {!locations && !error && <PageLoader label="Loading your locations…" />}
       {locations?.length === 0 && (
         <p className="text-charcoal-brown-600">No locations yet. Add the crags and gyms you climb at.</p>
       )}

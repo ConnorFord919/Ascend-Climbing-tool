@@ -70,4 +70,10 @@
   --color-frozen-water-800: #00664b;
   --color-frozen-water-900: #003325;
   --color-frozen-water-950: #00241a;
+
+  /* Loading: the spinner's gradient, from its tail to its head, and skeleton blocks */
+  --color-spinner-start: var(--color-periwinkle-500);
+  --color-spinner-middle: var(--color-amethyst-500);
+  --color-spinner-end: var(--color-royal-orchid-500);
+  --color-skeleton: var(--color-charcoal-brown-200);
 }

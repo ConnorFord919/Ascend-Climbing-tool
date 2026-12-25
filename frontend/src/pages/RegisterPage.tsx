@@ -1,6 +1,7 @@
 import { useState, type SubmitEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { EMAIL_RULES, PASSWORD_RULES, USERNAME_RULES } from "../config";
+import Button from "../components/Button";
 import { useAuth } from "../context/AuthContext";
 
 function RegisterPage() {
@@ -89,13 +90,9 @@ function RegisterPage() {
           />
           <small className="font-normal text-charcoal-brown-600">At least {PASSWORD_RULES.minLength} characters.</small>
         </label>
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="cursor-pointer rounded bg-periwinkle-600 py-2 font-semibold text-white hover:bg-periwinkle-700 disabled:cursor-default disabled:opacity-60"
-        >
-          {isSubmitting ? "Creating account…" : "Register"}
-        </button>
+        <Button type="submit" isLoading={isSubmitting} loadingLabel="Creating account…">
+          Register
+        </Button>
       </form>
 
       <p className="mt-4 text-sm">

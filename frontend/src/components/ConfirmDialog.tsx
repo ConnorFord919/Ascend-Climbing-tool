@@ -1,3 +1,4 @@
+import Button from "./Button";
 import Dialog from "./Dialog";
 
 interface ConfirmDialogProps {
@@ -18,23 +19,18 @@ function ConfirmDialog({ title, message, confirmLabel, onConfirm, onClose }: Con
         <p className="mb-5 wrap-break-word text-charcoal-brown-600">{message}</p>
         <div className="flex justify-end gap-3">
           {/* First, so it gets the focus and a stray Enter deletes nothing. */}
-          <button
-            type="button"
-            onClick={onClose}
-            className="cursor-pointer rounded border border-charcoal-brown-300 px-4 py-2 font-semibold hover:bg-charcoal-brown-50"
-          >
+          <Button variant="secondary" onClick={onClose}>
             Cancel
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="danger"
             onClick={() => {
               onClose();
               onConfirm();
             }}
-            className="cursor-pointer rounded bg-red-700 px-4 py-2 font-semibold text-white hover:bg-red-800"
           >
             {confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </Dialog>

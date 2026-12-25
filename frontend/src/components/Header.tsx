@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, NavLink } from "react-router";
 import { useAuth } from "../context/AuthContext";
+import Logo from "./Logo";
 import UserMenu from "./UserMenu";
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -42,12 +43,10 @@ function SignedInNav({ username }: { username: string }) {
 }
 
 function Header() {
-  const { user, isLoading, loadError } = useAuth();
+  const { user, loadError } = useAuth();
 
   let authArea;
-  if (isLoading) {
-    authArea = <span className="text-sm text-charcoal-brown-600">Checking session…</span>;
-  } else if (user) {
+  if (user) {
     authArea = <SignedInNav username={user.username} />;
   } else if (!loadError) {
     authArea = (
@@ -64,8 +63,8 @@ function Header() {
 
   return (
     <header className="flex flex-wrap items-center justify-between gap-4 border-b border-charcoal-brown-200 bg-white px-6 py-3">
-      <Link to="/" className="text-xl font-bold text-amethyst-700">
-        Ascend
+      <Link to="/">
+        <Logo className="h-9" />
       </Link>
       <nav className="flex flex-wrap items-center gap-4">{authArea}</nav>
     </header>

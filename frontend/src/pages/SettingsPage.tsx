@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Navigate, NavLink, useParams } from "react-router";
+import PageLoader from "../components/PageLoader";
 import IdentityForm from "../components/settings/IdentityForm";
 import LocationsSection from "../components/settings/LocationsSection";
 import LogoutEverywhereSection from "../components/settings/LogoutEverywhereSection";
@@ -85,7 +86,7 @@ function SettingsPage() {
             {error}
           </p>
         )}
-        {!account && !error && <p className="text-charcoal-brown-600">Loading your account…</p>}
+        {!account && !error && <PageLoader label="Loading your account…" />}
         {/* Every form stays mounted and the others are hidden, so unsaved edits survive changing section. */}
         {account && (
           <>

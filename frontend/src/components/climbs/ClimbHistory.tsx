@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { waitForSaves } from "../../hooks/useAutosave";
 import * as climbService from "../../services/climbService";
@@ -15,6 +15,8 @@ const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ?
 interface ClimbHistoryProps {
   backTo: string;
   backLabel: string;
+  // Shown while the climb loads.
+  loader: ReactNode;
   // Ends with a card saying when the climb was first sent, with its totals.
   showSendDate?: boolean;
   // Lets photos of the climb be added and deleted, and the project itself be shelved, reopened or deleted.
@@ -23,7 +25,7 @@ interface ClimbHistoryProps {
 
 // The climb in the URL, its photos and everything noted about it, session by session.
 // Notes are read-only here: they are edited in the session they belong to.
-function ClimbHistory({ backTo, backLabel, showSendDate = false, canEdit = false }: ClimbHistoryProps) {
+function ClimbHistory({ backTo, backLabel, loader, showSendDate = false, canEdit = false }: ClimbHistoryProps) {
   const climbId = Number(useParams().id);
   const [timeline, setTimeline] = useState<ClimbTimeline | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +68,7 @@ function ClimbHistory({ backTo, backLabel, showSendDate = false, canEdit = false
           {error}
         </p>
       )}
-      {!loaded && !error && <p className="text-charcoal-brown-600">Loading the climb…</p>}
+      {!loaded && !error && loader}
       {loaded && (
         <Timeline
           key={loaded.climb.id}

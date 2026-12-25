@@ -6,6 +6,7 @@ import type { Climb, ProjectStatus, SettableProjectStatus } from "../../types/cl
 import type { ClimbTimelineEntry } from "../../types/session";
 import DropdownMenu from "../DropdownMenu";
 import { menuItemClass } from "../formStyles";
+import Spinner from "../Spinner";
 import DeleteProject from "./DeleteProject";
 
 // Where each status can go. Nothing leads to "sent": only a send in a session completes a
@@ -74,10 +75,9 @@ function ProjectMenu({ climb, entries, onChanged, onDeleted, onError }: ProjectM
     <>
       <DropdownMenu
         buttonLabel={`Options for ${climb.name}`}
-        buttonClass={`flex size-9 cursor-pointer items-center justify-center rounded text-xl font-bold text-charcoal-brown-700 hover:bg-charcoal-brown-100 ${
-          isBusy ? "animate-pulse" : ""
-        }`}
-        button={() => <span aria-hidden="true">⋯</span>}
+        isBusy={isBusy}
+        buttonClass="flex size-9 cursor-pointer items-center justify-center rounded text-xl font-bold text-charcoal-brown-700 hover:bg-charcoal-brown-100"
+        button={() => (isBusy ? <Spinner size="sm" /> : <span aria-hidden="true">⋯</span>)}
       >
         <li>
           <button

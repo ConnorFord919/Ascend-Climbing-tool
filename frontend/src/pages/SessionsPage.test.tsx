@@ -78,6 +78,22 @@ describe("SessionsPage", () => {
     });
   });
 
+  it.each([
+    ["is still loading", () => new Promise<never>(() => {})],
+    ["can't be loaded", () => Promise.reject(new Error("Offline."))],
+  ])("can start a session while the list %s", async (_, getSessions) => {
+    vi.mocked(sessionService.getSessions).mockImplementation(getSessions);
+    vi.mocked(sessionService.createSession).mockResolvedValue(testSession());
+    renderPage();
+    // The loader, or the error in its place.
+    expect(await screen.findByText(/^(Loading your sessions…|Offline\.)$/)).toBeInTheDocument();
+    expect(screen.queryByText(/^No sessions yet/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start session" }));
+
+    expect(await screen.findByText("Workspace")).toBeInTheDocument();
+  });
+
   it("shows the error when a session can't be created", async () => {
     vi.mocked(sessionService.createSession).mockRejectedValue(new Error("Could not create the session."));
     renderPage();

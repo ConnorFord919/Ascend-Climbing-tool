@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../../context/AuthContext";
+import Button from "../Button";
 import ConfirmDialog from "../ConfirmDialog";
 
 // Ends the user's session on every device, below the account form.
@@ -32,14 +33,14 @@ function LogoutEverywhereSection() {
           {error}
         </p>
       )}
-      <button
-        type="button"
+      <Button
+        variant="secondary"
         onClick={() => setIsConfirming(true)}
-        disabled={isSubmitting}
-        className="cursor-pointer rounded border border-charcoal-brown-300 px-4 py-2 font-semibold hover:bg-charcoal-brown-50 disabled:cursor-default disabled:opacity-60"
+        isLoading={isSubmitting}
+        loadingLabel="Logging out…"
       >
-        {isSubmitting ? "Logging out…" : "Log out everywhere"}
-      </button>
+        Log out everywhere
+      </Button>
       {isConfirming && (
         <ConfirmDialog
           title="Log out everywhere?"

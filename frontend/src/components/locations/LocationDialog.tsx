@@ -1,6 +1,7 @@
 import { useState, type SubmitEvent } from "react";
 import { LOCATION_NAME_RULES } from "../../config";
 import type { Location } from "../../types/location";
+import Button from "../Button";
 import Dialog from "../Dialog";
 import { inputClass, labelClass } from "../formStyles";
 
@@ -57,12 +58,9 @@ function LocationDialog({ location, onSave, onClose }: LocationDialogProps) {
               className={inputClass}
             />
           </label>
-          <button
-            type="submit"
-            className="cursor-pointer rounded bg-periwinkle-600 px-4 py-2 font-semibold text-white hover:bg-periwinkle-700 disabled:cursor-default disabled:opacity-60"
-          >
-            {isSaving ? "Saving…" : "Save"}
-          </button>
+          <Button type="submit" isLoading={isSaving} loadingLabel="Saving…">
+            Save
+          </Button>
           <button type="button" onClick={onClose} className="cursor-pointer text-charcoal-brown-600 hover:underline">
             Cancel
           </button>

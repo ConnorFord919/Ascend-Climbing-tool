@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Conditions } from "../../types/session";
 import { CONDITION_CATEGORIES, selectedTags } from "../../utils/conditions";
+import Button from "../Button";
 import Dialog from "../Dialog";
 import ConditionTags from "./ConditionTags";
 
@@ -56,25 +57,19 @@ function ConditionsDialog({ conditions, onApply, onClose }: ConditionsDialogProp
         </div>
 
         <div className="flex justify-end gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="cursor-pointer rounded border border-charcoal-brown-300 px-4 py-2 font-semibold hover:bg-charcoal-brown-50"
-          >
+          <Button variant="secondary" onClick={onClose}>
             Cancel
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
             // Taking every tag off is a change too, if there were some.
             disabled={isEmpty && !isEditing}
             onClick={() => {
               onClose();
               onApply(selected);
             }}
-            className="cursor-pointer rounded bg-periwinkle-600 px-4 py-2 font-semibold text-white hover:bg-periwinkle-700 disabled:cursor-default disabled:opacity-60"
           >
             {isEditing ? "Update conditions" : "Add conditions"}
-          </button>
+          </Button>
         </div>
       </div>
     </Dialog>

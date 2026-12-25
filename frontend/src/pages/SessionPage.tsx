@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import Button from "../components/Button";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { iconButtonClass, trashButtonClass } from "../components/formStyles";
 import { BackIcon, TrashIcon } from "../components/icons";
+import PageLoader from "../components/PageLoader";
 import AddClimbDialog from "../components/sessions/AddClimbDialog";
 import type { NoteSection } from "../components/sessions/BlockEditor";
 import BlockList, { type BlockActions } from "../components/sessions/BlockList";
@@ -80,7 +82,7 @@ function SessionPage() {
           {error}
         </p>
       )}
-      {!error && data?.session.id !== sessionId && <p className="text-charcoal-brown-600">Loading the session…</p>}
+      {!error && data?.session.id !== sessionId && <PageLoader label="Loading the session…" />}
       {!error && data?.session.id === sessionId && <SessionWorkspace key={sessionId} initial={data} />}
     </section>
   );
@@ -262,13 +264,7 @@ function SessionWorkspace({ initial }: { initial: LoadedData }) {
           </SessionClimbCard>
         ))}
 
-        <button
-          type="button"
-          onClick={() => setIsAddingClimb(true)}
-          className="cursor-pointer rounded bg-periwinkle-600 px-4 py-2 font-semibold text-white hover:bg-periwinkle-700"
-        >
-          + Add climb
-        </button>
+        <Button onClick={() => setIsAddingClimb(true)}>+ Add climb</Button>
       </article>
 
       {confirmation && (

@@ -40,4 +40,30 @@ public sealed class DatabaseSchemaTests : IDisposable
         var postgresException = Assert.IsType<PostgresException>(exception.InnerException);
         Assert.Equal("CK_Blocks_MediaId", postgresException.ConstraintName);
     }
+
+    [Theory]
+    [InlineData(0, null, false, "CK_Sessions_Rating")]
+    [InlineData(null, 1441, false, "CK_Sessions_DurationMinutes")]
+    [InlineData(null, null, true, "CK_Sessions_StartTime")]
+    public async Task Session_InvalidRatingOrTimes_AreRefused(
+        int? rating, int? durationMinutes, bool hasStart, string constraint)
+    {
+        using var db = _testDb.CreateContext();
+        var user = TestUser.Create("alice");
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+
+        db.Add(new Session
+        {
+            UserId = user.Id,
+            Date = new DateOnly(2026, 12, 23),
+            Rating = rating,
+            DurationMinutes = durationMinutes,
+            StartTime = hasStart ? new TimeOnly(12, 0) : null,
+        });
+
+        var exception = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        var postgresException = Assert.IsType<PostgresException>(exception.InnerException);
+        Assert.Equal(constraint, postgresException.ConstraintName);
+    }
 }

@@ -5,6 +5,9 @@ import type { SaveSessionRequest, Session } from "../../types/session";
 import { inputClass, labelClass } from "../formStyles";
 import LocationSelect from "../locations/LocationSelect";
 import SaveIndicator from "./SaveIndicator";
+import SessionConditions from "./SessionConditions";
+import SessionTimes from "./SessionTimes";
+import StarRating from "./StarRating";
 
 interface SessionDetailsProps {
   session: Session;
@@ -13,27 +16,33 @@ interface SessionDetailsProps {
   locationsKey: unknown;
 }
 
-// The top of the session document: title, date and location, saved as they're edited.
+// The top of the session document: title, rating, date, location, times and conditions, saved as they're edited.
 function SessionDetails({ session, onSave, locationsKey }: SessionDetailsProps) {
   const { initial, status, error, schedule, flush } = useAutosave<SaveSessionRequest>({
     key: `session.${session.id}`,
-    saved: { date: session.date, title: session.title, locationId: session.locationId },
+    saved: {
+      date: session.date,
+      title: session.title,
+      locationId: session.locationId,
+      rating: session.rating,
+      durationMinutes: session.durationMinutes,
+      startTime: session.startTime,
+      temperature: session.temperature,
+      humidity: session.humidity,
+      friction: session.friction,
+    },
     save: onSave,
   });
-  const [draft, setDraft] = useState({
-    title: initial.title ?? "",
-    date: initial.date,
-    locationId: initial.locationId,
-  });
+  const [draft, setDraft] = useState({ ...initial, title: initial.title ?? "" });
 
   function update(changes: Partial<typeof draft>) {
     const next = { ...draft, ...changes };
     setDraft(next);
     schedule({
+      ...next,
       // A date input is empty while a date is half typed. A session always has a date, so keep the last one.
       date: next.date || session.date,
       title: next.title.trim() || null,
-      locationId: next.locationId,
     });
   }
 
@@ -56,6 +65,14 @@ function SessionDetails({ session, onSave, locationsKey }: SessionDetailsProps) 
         autoComplete="off"
         className="w-full rounded text-3xl font-bold placeholder:text-charcoal-brown-400 focus:ring-2 focus:ring-periwinkle-200 focus:outline-none"
       />
+      <StarRating
+        label="Session rating"
+        value={draft.rating}
+        onChange={(rating) => {
+          update({ rating });
+          void flush();
+        }}
+      />
       <div className="flex flex-wrap items-end gap-4">
         <label className={`${labelClass} text-sm`}>
           Date
@@ -75,6 +92,14 @@ function SessionDetails({ session, onSave, locationsKey }: SessionDetailsProps) 
           />
         </div>
       </div>
+      <SessionTimes durationMinutes={draft.durationMinutes} startTime={draft.startTime} onChange={update} />
+      <SessionConditions
+        conditions={draft}
+        onChange={(conditions) => {
+          update(conditions);
+          void flush();
+        }}
+      />
       <SaveIndicator status={status} error={error} onRetry={() => void flush()} />
     </div>
   );

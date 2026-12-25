@@ -18,6 +18,7 @@ builder.Services.AddControllers().AddJsonOptions(options =>
     options.JsonSerializerOptions.Converters.Add(
         new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
     options.JsonSerializerOptions.Converters.Add(new NoNullCharactersConverter());
+    options.JsonSerializerOptions.Converters.Add(new MinuteTimeConverter());
 });
 
 // The connection string holds a password, so it is NOT in appsettings.json.

@@ -108,6 +108,9 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole<int>, int>
         modelBuilder.Entity<Session>(session =>
         {
             session.Property(s => s.Title).HasMaxLength(ValidationRules.SessionTitleMaxLength);
+            session.Property(s => s.Temperature).HasConversion<string>();
+            session.Property(s => s.Humidity).HasConversion<string>();
+            session.Property(s => s.Friction).HasConversion<string>();
 
             session.HasOne<User>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
             session.HasMany(s => s.Climbs).WithOne(sc => sc.Session).OnDelete(DeleteBehavior.Cascade);
@@ -119,6 +122,17 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole<int>, int>
                 .HasPrincipalKey(l => new { l.Id, l.UserId })
                 .OnDelete(DeleteBehavior.NoAction);
             session.Navigation(s => s.Location).AutoInclude();
+
+            // Each passes when its column is null.
+            session.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_Sessions_Rating",
+                    $"\"Rating\" BETWEEN {ValidationRules.SessionRatingMin} AND {ValidationRules.SessionRatingMax}");
+                table.HasCheckConstraint("CK_Sessions_DurationMinutes",
+                    $"\"DurationMinutes\" BETWEEN {ValidationRules.SessionDurationMinMinutes} AND {ValidationRules.SessionDurationMaxMinutes}");
+                table.HasCheckConstraint("CK_Sessions_StartTime",
+                    "\"StartTime\" IS NULL OR \"DurationMinutes\" IS NOT NULL");
+            });
         });
 
         modelBuilder.Entity<SessionClimb>(sessionClimb =>

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { httpError } from "../test/httpError";
+import type { SaveSessionRequest } from "../types/session";
 import { apiClient } from "./apiClient";
 import * as sessionService from "./sessionService";
 
@@ -16,7 +17,17 @@ describe("sessionService", () => {
   });
 
   it("calls the matching route for each action", async () => {
-    const details = { date: "2026-12-23", title: null, locationId: null };
+    const details: SaveSessionRequest = {
+      date: "2026-12-23",
+      title: null,
+      locationId: null,
+      rating: 4,
+      durationMinutes: 90,
+      startTime: "12:00",
+      temperature: "cold",
+      humidity: "dry",
+      friction: null,
+    };
     const result = { attempts: 1, sent: true, highPoint: null };
     const note = { sessionClimbId: null, text: "x" };
 

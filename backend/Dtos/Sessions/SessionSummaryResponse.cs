@@ -10,6 +10,8 @@ public class SessionSummaryResponse
 
     public string? LocationName { get; set; }
 
+    public int? DurationMinutes { get; set; }
+
     public int ClimbCount { get; set; }
 
     public int SentCount { get; set; }

@@ -17,6 +17,29 @@ public class SessionRequestValidationTests
         Assert.False(IsValid(new SaveSessionRequest { Title = "Castle Hill" }));
     }
 
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(ValidationRules.SessionRatingMin, true)]
+    [InlineData(ValidationRules.SessionRatingMax, true)]
+    [InlineData(0, false)]
+    [InlineData(ValidationRules.SessionRatingMax + 1, false)]
+    public void Session_RatingIsOptionalButLimited(int? rating, bool expected) =>
+        Assert.Equal(expected, IsValid(new SaveSessionRequest { Date = new DateOnly(2026, 12, 23), Rating = rating }));
+
+    [Theory]
+    [InlineData(ValidationRules.SessionDurationMinMinutes, false, true)]
+    [InlineData(ValidationRules.SessionDurationMaxMinutes, true, true)]
+    [InlineData(0, false, false)]
+    [InlineData(ValidationRules.SessionDurationMaxMinutes + 1, false, false)]
+    [InlineData(null, true, false)]
+    public void Session_LengthIsLimitedAndAStartNeedsOne(int? durationMinutes, bool hasStart, bool expected) =>
+        Assert.Equal(expected, IsValid(new SaveSessionRequest
+        {
+            Date = new DateOnly(2026, 12, 23),
+            DurationMinutes = durationMinutes,
+            StartTime = hasStart ? new TimeOnly(0, 0) : null,
+        }));
+
     [Fact]
     public void AddClimb_NeedsExactlyOneOfExistingOrNew()
     {

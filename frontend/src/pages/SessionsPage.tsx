@@ -5,6 +5,7 @@ import { waitForSaves } from "../hooks/useAutosave";
 import * as sessionService from "../services/sessionService";
 import type { SaveSessionRequest, SessionSummary } from "../types/session";
 import { formatDate } from "../utils/dates";
+import { formatDuration } from "../utils/sessionTime";
 
 function SessionsPage() {
   const navigate = useNavigate();
@@ -66,6 +67,7 @@ function SessionsPage() {
                         <span className="block text-sm wrap-break-word text-charcoal-brown-600">
                           {formatDate(session.date)}
                           {session.locationName && ` · ${session.locationName}`}
+                          {session.durationMinutes !== null && ` · ${formatDuration(session.durationMinutes)}`}
                         </span>
                       </span>
                       <span className="shrink-0 text-right text-sm text-charcoal-brown-600">

@@ -5,10 +5,10 @@ import type { ClimbTimeline } from "../types/session";
 
 // All of these rely on the login cookie, which apiClient sends.
 
-// Every climb, projects included, newest first.
-export async function getClimbs(): Promise<Climb[]> {
+// Every climb still to be sent, projects included, newest first. A reopened project is one of them.
+export async function getUnsentClimbs(): Promise<Climb[]> {
   try {
-    const { data } = await apiClient.get<Climb[]>("/climbs");
+    const { data } = await apiClient.get<Climb[]>("/climbs", { params: { sent: false } });
     return data;
   } catch (error) {
     throw toError(error, "Could not load your climbs.");
@@ -21,6 +21,16 @@ export async function getProjects(): Promise<Climb[]> {
     return data;
   } catch (error) {
     throw toError(error, "Could not load your projects.");
+  }
+}
+
+// The unsent climbs that aren't projects, newest first.
+export async function getNonProjects(): Promise<Climb[]> {
+  try {
+    const { data } = await apiClient.get<Climb[]>("/climbs", { params: { project: false, sent: false } });
+    return data;
+  } catch (error) {
+    throw toError(error, "Could not load your non-projects.");
   }
 }
 
@@ -62,6 +72,25 @@ export async function updateProjectStatus(
     return data;
   } catch (error) {
     throw toError(error, "Could not update the project.");
+  }
+}
+
+// Only for an unsent climb. It starts as an ongoing project.
+export async function makeProject(climbId: number): Promise<Climb> {
+  try {
+    const { data } = await apiClient.put<Climb>(`/climbs/${climbId}/project`);
+    return data;
+  } catch (error) {
+    throw toError(error, "Could not make the climb a project.");
+  }
+}
+
+// Only for a climb that is in no session.
+export async function deleteClimb(climbId: number): Promise<void> {
+  try {
+    await apiClient.delete(`/climbs/${climbId}`);
+  } catch (error) {
+    throw toError(error, "Could not delete the climb.");
   }
 }
 

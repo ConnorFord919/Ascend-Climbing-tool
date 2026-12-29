@@ -6,6 +6,8 @@ import * as climbService from "../services/climbService";
 import * as locationService from "../services/locationService";
 import { testAccount } from "../test/account";
 import { testClimb } from "../test/climb";
+import { testTimeline } from "../test/session";
+import type { ClimbTimelineEntry } from "../types/session";
 import ProjectsPage from "./ProjectsPage";
 
 vi.mock("../services/accountService");
@@ -45,6 +47,7 @@ describe("ProjectsPage", () => {
     vi.clearAllMocks();
     vi.mocked(accountService.getAccount).mockResolvedValue(testAccount()); // French and V-scale
     vi.mocked(climbService.getProjects).mockResolvedValue([]);
+    vi.mocked(climbService.getNonProjects).mockResolvedValue([]);
     vi.mocked(locationService.getLocations).mockResolvedValue([{ id: 4, name: "Paynes Ford" }]);
     vi.mocked(climbService.createClimb).mockImplementation(async (request) => ({
       ...request,
@@ -70,6 +73,7 @@ describe("ProjectsPage", () => {
     testClimb({ id: 2, name: "Done", projectStatus: "sent" }),
     testClimb({ id: 3, name: "Later", projectStatus: "shelved" }),
   ];
+  const nonProject = testClimb({ id: 4, name: "Warm-up", isProject: false, projectStatus: null });
   const shownNames = () =>
     within(screen.getByRole("list", { name: /projects$/ }))
       .getAllByRole("link")
@@ -77,12 +81,14 @@ describe("ProjectsPage", () => {
 
   it("shows one status at a time, and never offers to complete a project", async () => {
     vi.mocked(climbService.getProjects).mockResolvedValue(oneOfEach);
+    vi.mocked(climbService.getNonProjects).mockResolvedValue([nonProject]);
     await renderLoaded();
 
     for (const [name, climb, items] of [
       ["Ongoing 1", "Trying", ["Shelve", "Delete"]],
       ["Completed 1", "Done", ["Reopen", "Delete"]],
       ["Shelved 1", "Later", ["Move to ongoing", "Delete"]],
+      ["Non-projects 1", "Warm-up", ["Make project", "Delete"]],
     ] as const) {
       fireEvent.click(tab(name));
       expect(tab(name)).toHaveAttribute("aria-pressed", "true");
@@ -97,9 +103,11 @@ describe("ProjectsPage", () => {
 
   it.each([
     ["/projects?status=shelved", "Later"],
+    ["/projects?status=nonProject", "Warm-up"],
     ["/projects?status=nonsense", "Trying"],
   ])("opens %s on the right tab", async (path, climb) => {
     vi.mocked(climbService.getProjects).mockResolvedValue(oneOfEach);
+    vi.mocked(climbService.getNonProjects).mockResolvedValue([nonProject]);
     await renderLoaded(path);
 
     expect(shownNames()).toEqual([climb]);
@@ -132,7 +140,7 @@ describe("ProjectsPage", () => {
 
   it("deletes a project once confirmed, saying what is kept", async () => {
     vi.mocked(climbService.getProjects).mockResolvedValue([testClimb()]);
-    vi.mocked(climbService.getClimbTimeline).mockResolvedValue({ climb: testClimb(), photos: [], entries: [] });
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue(testTimeline());
     vi.mocked(climbService.deleteProject).mockResolvedValue();
     await renderLoaded();
 
@@ -145,6 +153,69 @@ describe("ProjectsPage", () => {
     expect(await screen.findByText("Removed The Slab from your projects.")).toBeInTheDocument();
     expect(climbService.deleteProject).toHaveBeenCalledWith(1);
     expect(tab("Ongoing 0")).toBeInTheDocument();
+  });
+
+  const inSession = (sent: boolean): ClimbTimelineEntry => ({
+    sessionId: 5,
+    date: "2026-12-01",
+    sessionTitle: null,
+    sessionLocationName: null,
+    attempts: 1,
+    sent,
+    highPoint: null,
+    blocks: [],
+  });
+
+  it.each([
+    ["moves an unsent project to the non-projects", false, "Moved The Slab to Non-projects.", "Non-projects 1"],
+    ["leaves a sent project to the logbook", true, "Removed The Slab from your projects.", "Non-projects 0"],
+  ])("%s when it is deleted but is in a session", async (_what, sent, notice, nonProjects) => {
+    vi.mocked(climbService.getProjects).mockResolvedValue([testClimb()]);
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue(testTimeline({ entries: [inSession(sent)] }));
+    vi.mocked(climbService.deleteProject).mockResolvedValue();
+    await renderLoaded();
+
+    choose("The Slab", "Delete");
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByText(notice)).toBeInTheDocument();
+    expect(tab("Ongoing 0")).toBeInTheDocument();
+    expect(tab(nonProjects)).toBeInTheDocument();
+  });
+
+  it("makes a non-project an ongoing project", async () => {
+    vi.mocked(climbService.getNonProjects).mockResolvedValue([nonProject]);
+    vi.mocked(climbService.makeProject).mockResolvedValue({ ...nonProject, isProject: true, projectStatus: "active" });
+    await renderLoaded("/projects?status=nonProject");
+
+    choose("Warm-up", "Make project");
+
+    expect(await screen.findByText("Moved Warm-up to Ongoing.")).toBeInTheDocument();
+    expect(climbService.makeProject).toHaveBeenCalledWith(4);
+    expect(tab("Non-projects 0")).toBeInTheDocument();
+    fireEvent.click(tab("Ongoing 1"));
+    expect(shownNames()).toEqual(["Warm-up"]);
+  });
+
+  it("deletes a non-project only when it is in no session", async () => {
+    vi.mocked(climbService.getNonProjects).mockResolvedValue([nonProject]);
+    vi.mocked(climbService.getClimbTimeline)
+      .mockResolvedValueOnce(testTimeline({ climb: nonProject, entries: [inSession(false)] }))
+      .mockResolvedValue(testTimeline({ climb: nonProject }));
+    vi.mocked(climbService.deleteClimb).mockResolvedValue();
+    await renderLoaded("/projects?status=nonProject");
+
+    choose("Warm-up", "Delete");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Warm-up is in a session/);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(climbService.deleteClimb).not.toHaveBeenCalled();
+
+    choose("Warm-up", "Delete");
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("Removed Warm-up from your non-projects.")).toBeInTheDocument();
+    expect(climbService.deleteClimb).toHaveBeenCalledWith(4);
+    expect(climbService.deleteProject).not.toHaveBeenCalled();
+    expect(tab("Non-projects 0")).toBeInTheDocument();
   });
 
   it("adds a boulder project, lists it and closes the popup", async () => {
@@ -192,7 +263,7 @@ describe("ProjectsPage", () => {
     );
   });
 
-  it("saves a non-project climb without listing it", async () => {
+  it("adds a non-project climb and shows it under its own tab", async () => {
     await renderWithForm();
 
     change("Name", "Warm-up");
@@ -200,9 +271,10 @@ describe("ProjectsPage", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Project" }));
     submit();
 
-    expect(await screen.findByText(/^Added Warm-up\. It isn't a project/)).toBeInTheDocument();
+    expect(await screen.findByText("Added Warm-up to your non-projects.")).toBeInTheDocument();
     expect(climbService.createClimb).toHaveBeenCalledWith(expect.objectContaining({ isProject: false }));
-    expect(screen.queryByRole("list", { name: "Ongoing projects" })).not.toBeInTheDocument();
+    expect(tab("Non-projects 1")).toHaveAttribute("aria-pressed", "true");
+    expect(within(screen.getByRole("list", { name: "Non-projects" })).getByText("Warm-up")).toBeInTheDocument();
   });
 
   it("shows the error and keeps what was typed when adding fails", async () => {

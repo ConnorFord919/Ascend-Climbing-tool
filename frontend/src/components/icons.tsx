@@ -18,6 +18,16 @@ function Icon({ className, children }: { className: string; children: ReactNode 
   );
 }
 
+// In its own colours, unlike the others.
+export function LightningIcon() {
+  return (
+    <svg viewBox="550 130 900 1740" aria-hidden="true" className="h-4 w-auto shrink-0">
+      <path className="fill-amethyst-400" d="M996 138H1438L1088 732H1347L562 1861L911 985L630 1000Z" />
+      <path className="fill-amethyst-700" d="M996 138H1072L630 1000ZM911 985H966L562 1861Z" />
+    </svg>
+  );
+}
+
 export function TrashIcon() {
   return (
     <Icon className="size-5">

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import ClimbLink from "../components/climbs/ClimbLink";
+import FlashBadge from "../components/climbs/FlashBadge";
 import ProjectBadge from "../components/climbs/ProjectBadge";
 import PageLoader from "../components/PageLoader";
 import { waitForSaves } from "../hooks/useAutosave";
@@ -47,12 +48,17 @@ function LogbookPage() {
       )}
       {entries && entries.length > 0 && (
         <ul aria-label="Sent climbs" className="flex flex-col gap-3">
-          {entries.map(({ climb, sentOn }) => (
+          {entries.map(({ climb, sentOn, flashed }) => (
             <li key={climb.id}>
               <ClimbLink
                 climb={climb}
                 to={`/logbook/${climb.id}`}
-                badge={<ProjectBadge climb={climb} />}
+                badge={
+                  <>
+                    <ProjectBadge climb={climb} />
+                    {flashed && <FlashBadge />}
+                  </>
+                }
                 detail={<p className="text-sm font-medium text-frozen-water-800">Sent {formatDate(sentOn)}</p>}
               />
             </li>

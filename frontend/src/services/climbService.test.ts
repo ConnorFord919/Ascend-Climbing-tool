@@ -2,9 +2,19 @@ import { describe, expect, it, vi } from "vitest";
 import { testClimb } from "../test/climb";
 import { httpError } from "../test/httpError";
 import { apiClient } from "./apiClient";
-import { createClimb, getClimbs, getClimbTimeline, getLogbook, getProjects, updateProjectStatus } from "./climbService";
+import {
+  createClimb,
+  deleteClimb,
+  getClimbTimeline,
+  getLogbook,
+  getNonProjects,
+  getProjects,
+  getUnsentClimbs,
+  makeProject,
+  updateProjectStatus,
+} from "./climbService";
 
-vi.mock("./apiClient", () => ({ apiClient: { get: vi.fn(), post: vi.fn(), put: vi.fn() } }));
+vi.mock("./apiClient", () => ({ apiClient: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
 
 const { id: _id, locationName: _locationName, projectStatus: _projectStatus, ...request } = testClimb();
 
@@ -16,15 +26,33 @@ describe("climbService", () => {
     expect(apiClient.get).toHaveBeenCalledWith("/climbs", { params: { project: true } });
   });
 
-  it("loads every climb", async () => {
+  it("leaves out sent climbs, with or without the projects", async () => {
     vi.mocked(apiClient.get).mockResolvedValue({ data: [testClimb()] });
 
-    await expect(getClimbs()).resolves.toEqual([testClimb()]);
-    expect(apiClient.get).toHaveBeenCalledWith("/climbs");
+    await expect(getUnsentClimbs()).resolves.toEqual([testClimb()]);
+    expect(apiClient.get).toHaveBeenLastCalledWith("/climbs", { params: { sent: false } });
+    await expect(getNonProjects()).resolves.toEqual([testClimb()]);
+    expect(apiClient.get).toHaveBeenLastCalledWith("/climbs", { params: { project: false, sent: false } });
+  });
+
+  it("makes a climb a project", async () => {
+    vi.mocked(apiClient.put).mockResolvedValue({ data: testClimb() });
+
+    await expect(makeProject(1)).resolves.toEqual(testClimb());
+    expect(apiClient.put).toHaveBeenCalledWith("/climbs/1/project");
+  });
+
+  it("deletes a climb, passing on the server's reason if it refuses", async () => {
+    vi.mocked(apiClient.delete).mockResolvedValueOnce({});
+    await deleteClimb(1);
+    expect(apiClient.delete).toHaveBeenCalledWith("/climbs/1");
+
+    vi.mocked(apiClient.delete).mockRejectedValueOnce(httpError(409, { detail: "This climb is in a session." }));
+    await expect(deleteClimb(1)).rejects.toThrow("This climb is in a session.");
   });
 
   it("loads the logbook", async () => {
-    const entries = [{ climb: testClimb(), sentOn: "2026-12-20" }];
+    const entries = [{ climb: testClimb(), sentOn: "2026-12-20", flashed: true }];
     vi.mocked(apiClient.get).mockResolvedValue({ data: entries });
 
     await expect(getLogbook()).resolves.toEqual(entries);

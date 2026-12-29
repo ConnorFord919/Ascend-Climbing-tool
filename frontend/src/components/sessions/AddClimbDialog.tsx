@@ -45,7 +45,7 @@ function ClimbGroup({ title, climbs, onPick }: ClimbGroupProps) {
 }
 
 interface AddClimbDialogProps {
-  // The user's climbs that aren't in the session yet, newest first.
+  // The user's unsent climbs that aren't in the session yet, newest first.
   climbs: Climb[];
   preferences: Preferences;
   // Adds the climb and closes the dialog; a thrown Error's message is shown to the user.

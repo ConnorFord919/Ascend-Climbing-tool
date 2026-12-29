@@ -7,4 +7,7 @@ public class LogbookEntryResponse
 
     // The date of the first session it was sent in.
     public DateOnly SentOn { get; set; }
+
+    // Sent on the first attempt ever logged on it.
+    public bool Flashed { get; set; }
 }

@@ -98,10 +98,10 @@ Create each table in the slice that needs it. In slice 3, create blocks without 
 Behaviour
 Promote to project: set is_project = true and project_status = 'active'. No data moves, and existing history stays attached.
 Unflag a project: set is_project = false and project_status = NULL.
-Delete a project: delete the climb if it is in no session, otherwise unflag it. Its own photos go too, unless it has been sent.
+Delete a project: delete the climb if it is in no session, otherwise unflag it. Its own photos are deleted only with the climb.
 Send a project: when sent is ticked, set project_status = 'sent'. When its only send is unticked or deleted, set it back to 'active'.
 Logbook: climbs with at least one session_climbs row where sent = true, whether or not they are projects.
-Repeat a climb: reuse the existing climbs row. The picker searches existing climbs before offering a new one.
+Add a climb to a session: the picker searches unsent climbs before offering a new one. Sent climbs are left out, unless they are a reopened project.
 Delete a climb: return 409 if it has session history.
 Remove a climb from a session: deletes its notes in that session, so confirm first. The climb itself stays.
 API
@@ -139,9 +139,9 @@ ORDER BY s.date DESC, s.created_at DESC, b.position;
 Group by session in the API. Compute total attempts from the grouped sessions, not the raw rows, because the join repeats attempts for every block.
 
 UI
-Session page: a general notes card, then one card per climb with name, grade, project badge, attempts stepper, sent toggle, high point and blocks.
+Session page: a general notes card, then one card per climb with name, grade, project badge, attempts stepper, sent toggle, high point (projects only) and blocks.
 Linking notes: a block belongs to the card it was added in. There is no separate tagging step. Provide a "Move to..." action to reassign it.
-Add climb picker: active projects, then recent climbs, then "Log a new climb" (name, grade, discipline, "make this a project").
+Add climb picker: ongoing projects, then other unsent climbs, then "Log a new climb" (name, grade, discipline, "make this a project").
 Project page: climb details, beta, stats, then the session timeline.
 Must work well on a narrow phone screen.
 Media

@@ -2,12 +2,14 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as accountService from "../services/accountService";
+import * as betaMapService from "../services/betaMapService";
 import * as climbService from "../services/climbService";
 import * as locationService from "../services/locationService";
 import * as photoService from "../services/photoService";
 import * as sessionService from "../services/sessionService";
 import { getDraft, setDraft } from "../services/draftStorage";
 import { testAccount } from "../test/account";
+import { testBetaMap } from "../test/betaMap";
 import { testClimb } from "../test/climb";
 import { pickPhotos, testPhoto } from "../test/photo";
 import { testSession, testSessionClimb } from "../test/session";
@@ -15,6 +17,7 @@ import type { SaveSessionRequest, Session } from "../types/session";
 import SessionPage from "./SessionPage";
 
 vi.mock("../services/accountService");
+vi.mock("../services/betaMapService");
 vi.mock("../services/climbService");
 vi.mock("../services/locationService");
 vi.mock("../services/photoService");
@@ -79,6 +82,16 @@ describe("SessionPage", () => {
     expect(section("General notes").getByLabelText("Note")).toHaveValue("Felt strong");
     expect(section("The Slab").getByLabelText("Note")).toHaveValue("Heel hook");
     expect(screen.getByRole("link", { name: "All sessions" })).toHaveAttribute("href", "/sessions");
+  });
+
+  it("previews each climb's beta map as it is in this session, with a link to it", async () => {
+    vi.mocked(betaMapService.getBetaMap).mockResolvedValue(testBetaMap());
+    await renderLoaded();
+
+    const link = section("The Slab").getByRole("link", { name: "Beta map of The Slab" });
+    expect(link).toHaveAttribute("href", "/climbs/1/beta-map?session=5");
+    await waitFor(() => expect(link.querySelector("img")).toHaveAttribute("src", expect.stringContaining("1-thumb")));
+    expect(betaMapService.getBetaMap).toHaveBeenCalledWith(1, 5);
   });
 
   it("saves the title and a note as they're edited", async () => {

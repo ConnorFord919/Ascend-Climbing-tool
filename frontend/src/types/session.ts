@@ -74,6 +74,7 @@ export interface ClimbTimeline {
   climb: Climb;
   flashed: boolean; // sent on the first attempt ever logged
   photos: Photo[]; // of the climb itself; those in notes are in the entries
+  betaMapPhotoIds: number[]; // those in photos that the beta map uses, in any version
   entries: ClimbTimelineEntry[]; // oldest first
 }
 

@@ -95,9 +95,18 @@ public class ClimbsController : CurrentUserController
 
     [HttpPost("{id:int}/photos")]
     [RequestSizeLimit(ValidationRules.PhotoRequestMaxBytes)]
-    public Task<ActionResult<PhotoResponse>> AddPhoto(int id, [FromForm] UploadPhotoRequest request) =>
-        ForCurrentUserAsync(
-            userId => _climbService.AddPhotoAsync(userId, id, request), StatusCodes.Status201Created);
+    public async Task<ActionResult<PhotoResponse>> AddPhoto(int id, [FromForm] UploadPhotoRequest request)
+    {
+        try
+        {
+            return await ForCurrentUserAsync(
+                userId => _climbService.AddPhotoAsync(userId, id, request), StatusCodes.Status201Created);
+        }
+        catch (ClimbPhotoLimitException ex)
+        {
+            return Problem(detail: ex.Message, statusCode: StatusCodes.Status409Conflict);
+        }
+    }
 
     [HttpDelete("{id:int}/photos/{photoId:int}")]
     public Task<ActionResult> DeletePhoto(int id, int photoId) =>

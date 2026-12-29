@@ -1,6 +1,7 @@
 import { Route, Routes } from "react-router";
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
+import BetaMapPage from "./pages/BetaMapPage";
 import HomePage from "./pages/HomePage";
 import LogbookClimbPage from "./pages/LogbookClimbPage";
 import LogbookPage from "./pages/LogbookPage";
@@ -30,6 +31,11 @@ function App() {
           <Route path="settings/:section?" element={<SettingsPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
+      </Route>
+      <Route element={<Layout isFullScreen />}>
+        <Route element={<ProtectedRoute />}>
+          <Route path="climbs/:id/beta-map" element={<BetaMapPage />} />
+        </Route>
       </Route>
     </Routes>
   );

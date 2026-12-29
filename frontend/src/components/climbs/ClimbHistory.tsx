@@ -108,7 +108,7 @@ function Timeline({ timeline, showSendDate, canEdit, onClimbChanged }: TimelineP
     }
   }
 
-  const { climb, flashed, photos, entries } = timeline;
+  const { climb, flashed, photos, betaMapPhotoIds, entries } = timeline;
   // Entries are oldest first, so this is the first send; later ones are repeats.
   const firstSend = entries.find((entry) => entry.sent);
   const attempts = entries.reduce((total, entry) => total + entry.attempts, 0);
@@ -148,7 +148,22 @@ function Timeline({ timeline, showSendDate, canEdit, onClimbChanged }: TimelineP
         )}
       </div>
 
-      <ClimbPhotos key={climb.id} climbId={climb.id} initial={photos} canEdit={canEdit} />
+      <ClimbPhotos
+        key={climb.id}
+        climbId={climb.id}
+        initial={photos}
+        betaMapPhotoIds={betaMapPhotoIds}
+        canEdit={canEdit}
+      />
+
+      {canEdit && (
+        <Link
+          to={`/climbs/${climb.id}/beta-map`}
+          className="mb-8 inline-block rounded border border-charcoal-brown-300 px-4 py-2 font-semibold text-periwinkle-600 hover:bg-charcoal-brown-50"
+        >
+          Beta map
+        </Link>
+      )}
 
       {entries.length === 0 ? (
         <p className="text-charcoal-brown-600">

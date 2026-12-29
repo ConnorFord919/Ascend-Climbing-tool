@@ -12,12 +12,14 @@ public class SessionService : ISessionService
     private readonly AppDbContext _db;
     private readonly IMediaService _media;
     private readonly IMediaStorage _storage;
+    private readonly IBetaMapService _betaMaps;
 
-    public SessionService(AppDbContext db, IMediaService media, IMediaStorage storage)
+    public SessionService(AppDbContext db, IMediaService media, IMediaStorage storage, IBetaMapService betaMaps)
     {
         _db = db;
         _media = media;
         _storage = storage;
+        _betaMaps = betaMaps;
     }
 
     public async Task<IReadOnlyList<SessionSummaryResponse>> GetSessionsAsync(int userId)
@@ -95,7 +97,10 @@ public class SessionService : ISessionService
         return ToResponse(session);
     }
 
-    public async Task DeleteSessionAsync(int userId, int sessionId)
+    public Task DeleteSessionAsync(int userId, int sessionId) =>
+        RetryOnConflictAsync(() => TryDeleteSessionAsync(userId, sessionId));
+
+    private async Task TryDeleteSessionAsync(int userId, int sessionId)
     {
         await _db.EnsureUserExistsAsync(userId);
 
@@ -108,6 +113,9 @@ public class SessionService : ISessionService
         {
             await ReopenIfOnlySendAsync(send);
         }
+
+        await _betaMaps.ReleaseVersionsAsync(
+            await _db.SessionClimbs.Where(sc => sc.SessionId == sessionId).Select(sc => sc.Id).ToListAsync());
 
         // The database cascades to the session's climbs and blocks.
         _db.Sessions.Remove(session);
@@ -194,7 +202,10 @@ public class SessionService : ISessionService
         return ToResponse(sessionClimb, sessionClimb.Blocks);
     }
 
-    public async Task DeleteSessionClimbAsync(int userId, int sessionClimbId)
+    public Task DeleteSessionClimbAsync(int userId, int sessionClimbId) =>
+        RetryOnConflictAsync(() => TryDeleteSessionClimbAsync(userId, sessionClimbId));
+
+    private async Task TryDeleteSessionClimbAsync(int userId, int sessionClimbId)
     {
         await _db.EnsureUserExistsAsync(userId);
 
@@ -207,6 +218,7 @@ public class SessionService : ISessionService
             await ReopenIfOnlySendAsync(sessionClimb);
         }
 
+        await _betaMaps.ReleaseVersionsAsync([sessionClimbId]);
         _db.SessionClimbs.Remove(sessionClimb);
         await _db.SaveChangesAsync();
     }
@@ -294,6 +306,21 @@ public class SessionService : ISessionService
 
         _db.Blocks.Remove(await FindBlockAsync(userId, blockId));
         await _db.SaveChangesAsync();
+    }
+
+    // A beta map can be edited just as its session is being deleted. Then nothing was saved, so
+    // start again from what is there now.
+    private async Task RetryOnConflictAsync(Func<Task> delete)
+    {
+        try
+        {
+            await delete();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _db.ChangeTracker.Clear();
+            await delete();
+        }
     }
 
     // Call when a send is about to be taken back or deleted. A completed project with no

@@ -23,6 +23,95 @@ namespace Ascend.Api.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Ascend.Api.Models.BetaMapNode", b =>
+                {
+                    b.Property<int>("VersionId")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("NodeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("MediaId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TextRevision")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<double>("X")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Y")
+                        .HasColumnType("double precision");
+
+                    b.HasKey("VersionId", "NodeId");
+
+                    b.HasIndex("MediaId");
+
+                    b.ToTable("BetaMapNodes", t =>
+                        {
+                            t.HasCheckConstraint("CK_BetaMapNodes_Place", "\"X\" BETWEEN 0 AND 1 AND \"Y\" BETWEEN 0 AND 1");
+                        });
+                });
+
+            modelBuilder.Entity("Ascend.Api.Models.BetaMapVersion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClimbId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsStarting")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SessionClimbId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClimbId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_BetaMapVersions_Starting")
+                        .HasFilter("\"IsStarting\"");
+
+                    b.HasIndex("SessionClimbId")
+                        .IsUnique();
+
+                    b.HasIndex("ClimbId", "Revision")
+                        .IsUnique();
+
+                    b.ToTable("BetaMapVersions", t =>
+                        {
+                            t.HasCheckConstraint("CK_BetaMapVersions_IsStarting", "NOT \"IsStarting\" OR \"SessionClimbId\" IS NULL");
+                        });
+                });
+
             modelBuilder.Entity("Ascend.Api.Models.Block", b =>
                 {
                     b.Property<int>("Id")
@@ -496,6 +585,39 @@ namespace Ascend.Api.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Ascend.Api.Models.BetaMapNode", b =>
+                {
+                    b.HasOne("Ascend.Api.Models.Media", "Media")
+                        .WithMany()
+                        .HasForeignKey("MediaId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Ascend.Api.Models.BetaMapVersion", null)
+                        .WithMany("Nodes")
+                        .HasForeignKey("VersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Media");
+                });
+
+            modelBuilder.Entity("Ascend.Api.Models.BetaMapVersion", b =>
+                {
+                    b.HasOne("Ascend.Api.Models.Climb", null)
+                        .WithMany()
+                        .HasForeignKey("ClimbId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Ascend.Api.Models.SessionClimb", "SessionClimb")
+                        .WithOne()
+                        .HasForeignKey("Ascend.Api.Models.BetaMapVersion", "SessionClimbId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("SessionClimb");
+                });
+
             modelBuilder.Entity("Ascend.Api.Models.Block", b =>
                 {
                     b.HasOne("Ascend.Api.Models.Media", "Media")
@@ -729,6 +851,11 @@ namespace Ascend.Api.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Ascend.Api.Models.BetaMapVersion", b =>
+                {
+                    b.Navigation("Nodes");
                 });
 
             modelBuilder.Entity("Ascend.Api.Models.Session", b =>

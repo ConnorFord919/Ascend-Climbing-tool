@@ -100,6 +100,17 @@ public class ClimbsControllerTests
     }
 
     [Fact]
+    public async Task AddPhoto_ClimbHasTheMost_Returns409()
+    {
+        var controller = CreateController(
+            new ClimbPhotoLimitException(), new Claim(ClaimTypes.NameIdentifier, "1"));
+
+        var result = await controller.AddPhoto(1, new UploadPhotoRequest());
+
+        Assert.Equal(StatusCodes.Status409Conflict, Assert.IsType<ObjectResult>(result.Result).StatusCode);
+    }
+
+    [Fact]
     public async Task AddPhoto_UploadUsedElsewhere_Returns409()
     {
         var controller = CreateController(

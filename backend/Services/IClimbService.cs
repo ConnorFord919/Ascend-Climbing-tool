@@ -52,8 +52,10 @@ public interface IClimbService
     /// <exception cref="Exceptions.NotFoundException">The climb isn't one of the user's.</exception>
     /// <exception cref="Exceptions.InvalidPhotoException">The file is too big or not a readable photo.</exception>
     /// <exception cref="Exceptions.UploadIdReusedException">The upload was already added somewhere else.</exception>
+    /// <exception cref="Exceptions.ClimbPhotoLimitException">The climb already has as many as it can.</exception>
     Task<PhotoResponse> AddPhotoAsync(int userId, int climbId, UploadPhotoRequest request);
 
+    /// <summary>Takes the photo off the climb. Beta maps that use it still show it.</summary>
     /// <exception cref="Exceptions.NotFoundException">The climb isn't one of the user's, or the photo isn't on it.</exception>
     Task DeletePhotoAsync(int userId, int climbId, int photoId);
 }

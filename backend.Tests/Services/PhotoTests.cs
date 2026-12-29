@@ -265,6 +265,23 @@ public sealed class PhotoTests : IDisposable
     }
 
     [Fact]
+    public async Task ThirdClimbPhoto_IsRefused_ButARetryOfAStoredOneIsNot()
+    {
+        var userId = await AddUserAsync("alice");
+        var (_, entry) = await AddSessionAsync(userId);
+        var upload = TestMedia.Upload();
+        var first = await ClimbsAsync(s => s.AddPhotoAsync(userId, entry.Climb.Id, upload));
+        await ClimbsAsync(s => s.AddPhotoAsync(userId, entry.Climb.Id, TestMedia.Upload()));
+
+        await Assert.ThrowsAsync<ClimbPhotoLimitException>(
+            () => ClimbsAsync(s => s.AddPhotoAsync(userId, entry.Climb.Id, TestMedia.Upload())));
+        var retried = await ClimbsAsync(s => s.AddPhotoAsync(userId, entry.Climb.Id, upload));
+
+        Assert.Equal(first.Id, retried.Id);
+        Assert.Equal(2, (await SavedMediaAsync()).Count);
+    }
+
+    [Fact]
     public async Task ClimbWithPhotos_CannotBeDeletedByTheDatabase()
     {
         var userId = await AddUserAsync("alice");

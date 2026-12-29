@@ -12,6 +12,9 @@ public class ClimbTimelineResponse
     // Photos of the climb itself, oldest first. Those in session notes are in Entries.
     public IReadOnlyList<PhotoResponse> Photos { get; set; } = [];
 
+    // Those in Photos that the beta map uses, in any version.
+    public IReadOnlyList<int> BetaMapPhotoIds { get; set; } = [];
+
     // Every session the climb was worked in, oldest first.
     public IReadOnlyList<ClimbTimelineEntryResponse> Entries { get; set; } = [];
 }

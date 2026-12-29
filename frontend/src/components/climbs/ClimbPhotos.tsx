@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CLIMB_PHOTO_RULES } from "../../config";
 import { climbUploadsKey } from "../../hooks/usePhotoUploads";
 import * as photoService from "../../services/photoService";
 import type { Photo } from "../../types/photo";
@@ -9,12 +10,14 @@ import PhotoThumbnail from "../photos/PhotoThumbnail";
 interface ClimbPhotosProps {
   climbId: number;
   initial: Photo[];
+  // Those the beta map uses, in any version.
+  betaMapPhotoIds: number[];
   // Without it the photos can only be looked at.
   canEdit: boolean;
 }
 
 // Photos of the climb itself, as opposed to those in a session's notes.
-function ClimbPhotos({ climbId, initial, canEdit }: ClimbPhotosProps) {
+function ClimbPhotos({ climbId, initial, betaMapPhotoIds, canEdit }: ClimbPhotosProps) {
   const [photos, setPhotos] = useState(initial);
   const [deleting, setDeleting] = useState<Photo | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +73,7 @@ function ClimbPhotos({ climbId, initial, canEdit }: ClimbPhotosProps) {
             uploadsKey={climbUploadsKey(climbId)}
             upload={(photo, uploadId) => photoService.addClimbPhoto(climbId, photo, uploadId)}
             onAdded={show}
+            room={Math.max(CLIMB_PHOTO_RULES.maxPhotos - photos.length, 0)}
             className="rounded border border-dashed border-charcoal-brown-300 px-3 py-1 text-sm text-charcoal-brown-600"
           />
         </div>
@@ -77,7 +81,11 @@ function ClimbPhotos({ climbId, initial, canEdit }: ClimbPhotosProps) {
       {deleting && (
         <ConfirmDialog
           title="Delete this photo?"
-          message="This can't be undone."
+          message={
+            betaMapPhotoIds.includes(deleting.id)
+              ? "The beta map uses this photo. The map keeps it and its nodes, but you won't be able to add new nodes to it."
+              : "This can't be undone."
+          }
           confirmLabel="Delete photo"
           onConfirm={() => void remove(deleting)}
           onClose={() => setDeleting(null)}

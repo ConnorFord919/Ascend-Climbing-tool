@@ -46,15 +46,14 @@ describe("ProjectPage", () => {
   beforeEach(() => void vi.clearAllMocks());
 
   it("shows each session's date, attempts and notes in the order given", async () => {
-    vi.mocked(climbService.getClimbTimeline).mockResolvedValue({
-      climb: testClimb(),
-      flashed: false,
-      photos: [],
-      entries: [
-        testEntry(5, ["Worked the crux", "Try the heel hook"], { attempts: 4, highPoint: "Last move" }),
-        testEntry(6, [""], { date: "2026-12-20", attempts: 1, sent: true, sessionTitle: "Evening" }),
-      ],
-    });
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue(
+      testTimeline({
+        entries: [
+          testEntry(5, ["Worked the crux", "Try the heel hook"], { attempts: 4, highPoint: "Last move" }),
+          testEntry(6, [""], { date: "2026-12-20", attempts: 1, sent: true, sessionTitle: "Evening" }),
+        ],
+      }),
+    );
     renderPage();
 
     expect(await screen.findByRole("heading", { name: "The Slab" })).toBeInTheDocument();
@@ -86,12 +85,9 @@ describe("ProjectPage", () => {
   it("shows a session's photos with or without a caption, and opens one at full size", async () => {
     const photoBlock = (id: number, text: string) =>
       ({ id, sessionClimbId: 5, type: "photo", text, photo: testPhoto({ id }) }) as const;
-    vi.mocked(climbService.getClimbTimeline).mockResolvedValue({
-      climb: testClimb(),
-      flashed: false,
-      photos: [],
-      entries: [testEntry(5, [], { blocks: [photoBlock(1, ""), photoBlock(2, "The crux")] })],
-    });
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue(
+      testTimeline({ entries: [testEntry(5, [], { blocks: [photoBlock(1, ""), photoBlock(2, "The crux")] })] }),
+    );
     renderPage();
 
     const thumbnail = await screen.findByRole("img", { name: "The crux" });
@@ -105,13 +101,8 @@ describe("ProjectPage", () => {
     );
   });
 
-  it("adds a photo to the project, and deletes one once confirmed", async () => {
-    vi.mocked(climbService.getClimbTimeline).mockResolvedValue({
-      climb: testClimb(),
-      flashed: false,
-      photos: [testPhoto({ id: 1 })],
-      entries: [],
-    });
+  it("adds a photo to the project up to the limit, and deletes one once confirmed", async () => {
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue(testTimeline({ photos: [testPhoto({ id: 1 })] }));
     vi.mocked(photoService.addClimbPhoto).mockResolvedValue(testPhoto({ id: 2 }));
     renderPage();
     const photos = within(await screen.findByRole("region", { name: "Photos" }));
@@ -119,16 +110,33 @@ describe("ProjectPage", () => {
     pickPhotos(photos.getByLabelText("Choose photos"), "a.jpg");
     await waitFor(() => expect(photos.getAllByRole("img")).toHaveLength(2));
     expect(photoService.addClimbPhoto).toHaveBeenCalledWith(1, expect.any(File), expect.any(String));
+    expect(photos.queryByRole("button", { name: "+ Photo" })).not.toBeInTheDocument();
 
     fireEvent.click(photos.getAllByRole("button", { name: "Delete photo" })[0]);
     expect(photoService.deleteClimbPhoto).not.toHaveBeenCalled();
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete photo" }));
     await waitFor(() => expect(photos.getAllByRole("img")).toHaveLength(1));
     expect(photoService.deleteClimbPhoto).toHaveBeenCalledWith(1, 1);
+    expect(photos.getByRole("button", { name: "+ Photo" })).toBeInTheDocument();
+  });
+
+  it("links to the beta map, and warns before deleting a photo it uses", async () => {
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue(
+      testTimeline({ photos: [testPhoto({ id: 1 }), testPhoto({ id: 2 })], betaMapPhotoIds: [2] }),
+    );
+    renderPage();
+    expect(await screen.findByRole("link", { name: "Beta map" })).toHaveAttribute("href", "/climbs/1/beta-map");
+    const [unused, used] = screen.getAllByRole("button", { name: "Delete photo" });
+
+    fireEvent.click(unused);
+    expect(screen.getByRole("dialog")).not.toHaveTextContent("beta map");
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(used);
+    expect(screen.getByRole("dialog")).toHaveTextContent("The beta map uses this photo.");
   });
 
   it.each([
-    ["unused", [], /climb and its photos will be deleted/],
+    ["unused", [], /climb, its photos and its beta map will be deleted/],
     ["sent", [testEntry(5, ["Crux"], { sent: true })], /stays in your logbook with its photos/],
   ])("explains what deleting an %s project does, then deletes it", async (_kind, entries, message) => {
     vi.mocked(climbService.getClimbTimeline).mockResolvedValue(testTimeline({ entries }));

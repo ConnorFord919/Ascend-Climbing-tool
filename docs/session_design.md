@@ -22,7 +22,7 @@ sector TEXT,
 indoor BOOLEAN NOT NULL DEFAULT false,
 is_project BOOLEAN NOT NULL DEFAULT false,
 project_status TEXT CHECK (project_status IN ('active', 'sent', 'shelved')),
-beta TEXT, -- current best sequence, independent of sessions
+beta TEXT, -- not built; replaced by beta maps (see below)
 created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
 updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -192,6 +192,15 @@ Slice Build Done when
 4. Project page Timeline, stats, beta A project shows its notes from several sessions, with correct attempt totals
 5. Photos media, R2 uploads, worker, cleanup A photo uploads, processes and displays; oversized files are rejected
 6. Video Transcoding, duration and count limits A 61+ second clip and a third video are both rejected by the server
-   Out of scope for now
+   Beta maps as built
+A map drawn over a climb's own photos, instead of the beta text column. Tables: beta_map_versions (one per session, plus a starting version) and beta_map_nodes.
+Current map: the version edited last (highest revision), not the one with the latest date.
+Saving: always to the climb's latest session, by date. Its first edit copies the current map, and nodes keep their ids.
+Older sessions: read-only, showing their own version, else the most recent earlier one, else the starting version.
+Backdated session: read-only, and changes nothing. Changed date: no version moves, and the next edit saves to whichever session is then the latest.
+Deleted session: its version goes to the next session if that has none. Otherwise the current map is kept without a session until its next edit, and any other version is deleted.
+Photos: at most 2 per climb. A removed photo is kept, with its nodes, while any version uses it.
+
+Out of scope for now
 
 Grade conversion, paid tiers, storage quotas, per-attempt records, offline drafts, video trimming, in-app capture, sharing.

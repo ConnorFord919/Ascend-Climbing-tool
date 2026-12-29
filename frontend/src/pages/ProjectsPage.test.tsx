@@ -146,7 +146,7 @@ describe("ProjectsPage", () => {
 
     choose("The Slab", "Delete");
     const dialog = within(await screen.findByRole("dialog"));
-    expect(dialog.getByText(/climb and its photos will be deleted/)).toBeInTheDocument();
+    expect(dialog.getByText(/climb, its photos and its beta map will be deleted/)).toBeInTheDocument();
     expect(climbService.deleteProject).not.toHaveBeenCalled();
     fireEvent.click(dialog.getByRole("button", { name: "Delete" }));
 
@@ -273,7 +273,8 @@ describe("ProjectsPage", () => {
 
     expect(await screen.findByText("Added Warm-up to your non-projects.")).toBeInTheDocument();
     expect(climbService.createClimb).toHaveBeenCalledWith(expect.objectContaining({ isProject: false }));
-    expect(tab("Non-projects 1")).toHaveAttribute("aria-pressed", "true");
+    // The router can change the address, and so the tab, just after the notice shows.
+    await waitFor(() => expect(tab("Non-projects 1")).toHaveAttribute("aria-pressed", "true"));
     expect(within(screen.getByRole("list", { name: "Non-projects" })).getByText("Warm-up")).toBeInTheDocument();
   });
 

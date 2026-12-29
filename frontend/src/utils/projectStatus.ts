@@ -1,15 +1,21 @@
-import type { ProjectStatus } from "../types/climb";
+import type { Climb, ProjectStatus } from "../types/climb";
 
-interface ProjectStatusStyle {
-  value: ProjectStatus;
+// The tabs on ProjectsPage: one per status, and one for unsent climbs that aren't projects.
+export type ProjectTab = ProjectStatus | "nonProject";
+
+interface ProjectTabStyle {
+  value: ProjectTab;
   label: string;
-  badge: string; // the text of ProjectBadge
-  badgeClass: string;
   tabClass: string;
   selectedTabClass: string;
 }
 
-// In the order the tabs are shown.
+interface ProjectStatusStyle extends ProjectTabStyle {
+  value: ProjectStatus;
+  badge: string; // the text of ProjectBadge
+  badgeClass: string;
+}
+
 export const PROJECT_STATUSES: ProjectStatusStyle[] = [
   {
     value: "active",
@@ -37,7 +43,28 @@ export const PROJECT_STATUSES: ProjectStatusStyle[] = [
   },
 ];
 
-// Anything unknown, such as a mistyped address, counts as ongoing.
+// In the order they are shown.
+export const PROJECT_TABS: ProjectTabStyle[] = [
+  ...PROJECT_STATUSES,
+  {
+    value: "nonProject",
+    label: "Non-projects",
+    tabClass:
+      "border-charcoal-brown-300 bg-charcoal-brown-50 text-charcoal-brown-800 hover:border-charcoal-brown-500",
+    selectedTabClass: "border-charcoal-brown-700 bg-charcoal-brown-700 text-white",
+  },
+];
+
+// Anything unknown, such as a mistyped address, is the first tab.
+export function findProjectTab(value: string | null): ProjectTabStyle {
+  return PROJECT_TABS.find((tab) => tab.value === value) ?? PROJECT_TABS[0];
+}
+
+// The tab an unsent climb or a project is listed under.
+export function projectTabOf(climb: Climb): ProjectTab {
+  return climb.projectStatus ?? "nonProject";
+}
+
 export function findProjectStatus(value: string | null): ProjectStatusStyle {
   return PROJECT_STATUSES.find((status) => status.value === value) ?? PROJECT_STATUSES[0];
 }

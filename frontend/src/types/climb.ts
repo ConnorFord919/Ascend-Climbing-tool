@@ -25,6 +25,7 @@ export interface Climb {
 export interface LogbookEntry {
   climb: Climb;
   sentOn: string; // the first send, as yyyy-mm-dd
+  flashed: boolean; // sent on the first attempt ever logged
 }
 
 // POST /api/climbs

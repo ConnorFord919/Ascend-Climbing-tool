@@ -20,13 +20,16 @@ public class ClimbService : IClimbService
         _storage = storage;
     }
 
-    public async Task<IReadOnlyList<ClimbResponse>> GetClimbsAsync(int userId, bool? isProject)
+    public async Task<IReadOnlyList<ClimbResponse>> GetClimbsAsync(int userId, bool? isProject, bool? isSent)
     {
         await _db.EnsureUserExistsAsync(userId);
 
         var climbs = await _db.Climbs
             .AsNoTracking()
             .Where(c => c.UserId == userId && (isProject == null || c.IsProject == isProject))
+            .Where(c => isSent == null || isSent == (c.IsProject
+                ? c.ProjectStatus == ProjectStatus.Sent
+                : _db.SessionClimbs.Any(sc => sc.ClimbId == c.Id && sc.Sent)))
             .OrderByDescending(c => c.Id)
             .ToListAsync();
 
@@ -37,20 +40,25 @@ public class ClimbService : IClimbService
     {
         await _db.EnsureUserExistsAsync(userId);
 
-        var sends = await _db.SessionClimbs
+        // Every session of each sent climb, not just the sends: earlier attempts rule out a flash.
+        var history = await _db.SessionClimbs
             .AsNoTracking()
             .Include(sc => sc.Climb)
             .Include(sc => sc.Session)
-            .Where(sc => sc.Sent && sc.Session.UserId == userId)
+            .Where(sc => sc.Session.UserId == userId
+                && _db.SessionClimbs.Any(send => send.ClimbId == sc.ClimbId && send.Sent))
+            .OrderBy(sc => sc.Session.Date)
+            .ThenBy(sc => sc.SessionId)
             .ToListAsync();
 
-        // A climb can be sent again in later sessions; the first one counts.
-        return sends
+        return history
             .GroupBy(sc => sc.ClimbId)
-            .Select(climbSends => new LogbookEntryResponse
+            .Select(climbHistory => new LogbookEntryResponse
             {
-                Climb = climbSends.First().Climb.ToResponse(),
-                SentOn = climbSends.Min(sc => sc.Session.Date),
+                Climb = climbHistory.First().Climb.ToResponse(),
+                // A climb can be sent again in later sessions; the first one counts.
+                SentOn = climbHistory.First(sc => sc.Sent).Session.Date,
+                Flashed = IsFlashed(climbHistory.ToList()),
             })
             .OrderByDescending(entry => entry.SentOn)
             .ThenByDescending(entry => entry.Climb.Id)
@@ -82,6 +90,7 @@ public class ClimbService : IClimbService
         return new ClimbTimelineResponse
         {
             Climb = climb.ToResponse(),
+            Flashed = IsFlashed(entries),
             Photos = photos.Select(m => m.ToResponse(_storage)).ToList(),
             Entries = entries.Select(ToTimelineEntry).ToList(),
         };
@@ -118,6 +127,45 @@ public class ClimbService : IClimbService
         return climb.ToResponse();
     }
 
+    public async Task<ClimbResponse> MakeProjectAsync(int userId, int climbId)
+    {
+        await _db.EnsureUserExistsAsync(userId);
+
+        var climb = await _db.Climbs.FirstOrDefaultAsync(c => c.Id == climbId && c.UserId == userId)
+            ?? throw new NotFoundException("Climb");
+        if (climb.IsProject)
+        {
+            return climb.ToResponse();
+        }
+
+        if (await _db.SessionClimbs.AnyAsync(sc => sc.ClimbId == climbId && sc.Sent))
+        {
+            throw new ClimbAlreadySentException();
+        }
+
+        climb.IsProject = true;
+        climb.ProjectStatus = ProjectStatus.Active;
+        climb.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        return climb.ToResponse();
+    }
+
+    public async Task DeleteClimbAsync(int userId, int climbId)
+    {
+        await _db.EnsureUserExistsAsync(userId);
+
+        var climb = await _db.Climbs.FirstOrDefaultAsync(c => c.Id == climbId && c.UserId == userId)
+            ?? throw new NotFoundException("Climb");
+        if (await _db.SessionClimbs.AnyAsync(sc => sc.ClimbId == climbId))
+        {
+            throw new ClimbInSessionException();
+        }
+
+        await RemoveWithPhotosAsync(climb);
+        await _db.SaveChangesAsync();
+    }
+
     public async Task DeleteProjectAsync(int userId, int climbId)
     {
         await _db.EnsureUserExistsAsync(userId);
@@ -129,19 +177,9 @@ public class ClimbService : IClimbService
             throw new NotAProjectException();
         }
 
-        var sessionClimbs = await _db.SessionClimbs.Where(sc => sc.ClimbId == climbId).ToListAsync();
-        if (!sessionClimbs.Any(sc => sc.Sent))
+        if (!await _db.SessionClimbs.AnyAsync(sc => sc.ClimbId == climbId))
         {
-            var photos = await _db.Media.Where(m => m.ClimbId == climbId).ToListAsync();
-            foreach (var photo in photos)
-            {
-                photo.ClimbId = null; // unused now, so cleanup deletes it and its files
-            }
-        }
-
-        if (sessionClimbs.Count == 0)
-        {
-            _db.Climbs.Remove(climb);
+            await RemoveWithPhotosAsync(climb);
         }
         else
         {
@@ -192,6 +230,35 @@ public class ClimbService : IClimbService
             ?? throw new NotFoundException("Photo");
         media.ClimbId = null; // unused now, so cleanup deletes it and its files
         await _db.SaveChangesAsync();
+    }
+
+    // Leaves saving to the caller. The climb must be in no session.
+    private async Task RemoveWithPhotosAsync(Climb climb)
+    {
+        var photos = await _db.Media.Where(m => m.ClimbId == climb.Id).ToListAsync();
+        foreach (var photo in photos)
+        {
+            photo.ClimbId = null; // unused now, so cleanup deletes it and its files
+        }
+
+        _db.Climbs.Remove(climb);
+    }
+
+    // Takes one climb's whole history, oldest session first. Attempts after the first send
+    // are repeats, so they don't undo a flash.
+    private static bool IsFlashed(IReadOnlyList<SessionClimb> history)
+    {
+        var attempts = 0;
+        foreach (var entry in history)
+        {
+            attempts += entry.Attempts;
+            if (entry.Sent)
+            {
+                return attempts == 1;
+            }
+        }
+
+        return false;
     }
 
     private ClimbTimelineEntryResponse ToTimelineEntry(SessionClimb sessionClimb) => new()

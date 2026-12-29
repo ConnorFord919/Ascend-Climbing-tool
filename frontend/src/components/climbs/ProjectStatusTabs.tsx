@@ -1,19 +1,19 @@
 import type { RefObject } from "react";
-import type { Climb, ProjectStatus } from "../../types/climb";
-import { PROJECT_STATUSES } from "../../utils/projectStatus";
+import type { Climb } from "../../types/climb";
+import { PROJECT_TABS, projectTabOf, type ProjectTab } from "../../utils/projectStatus";
 
 interface ProjectStatusTabsProps {
-  projects: Climb[]; // all of them, for the counts
-  selected: ProjectStatus;
+  climbs: Climb[]; // all of them, for the counts
+  selected: ProjectTab;
   selectedRef: RefObject<HTMLButtonElement | null>; // the selected tab's button
-  onSelect: (status: ProjectStatus) => void;
+  onSelect: (tab: ProjectTab) => void;
 }
 
-// One coloured tile per status; the selected one is filled in.
-function ProjectStatusTabs({ projects, selected, selectedRef, onSelect }: ProjectStatusTabsProps) {
+// One coloured tile per project status, and one for non-projects; the selected one is filled in.
+function ProjectStatusTabs({ climbs, selected, selectedRef, onSelect }: ProjectStatusTabsProps) {
   return (
-    <div role="group" aria-label="Project status" className="grid grid-cols-3 gap-2 sm:gap-4">
-      {PROJECT_STATUSES.map(({ value, label, tabClass, selectedTabClass }) => {
+    <div role="group" aria-label="Project status" className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-4">
+      {PROJECT_TABS.map(({ value, label, tabClass, selectedTabClass }) => {
         const isSelected = value === selected;
         return (
           <button
@@ -28,7 +28,7 @@ function ProjectStatusTabs({ projects, selected, selectedRef, onSelect }: Projec
           >
             <span className="text-sm sm:text-base">{label}</span>{" "}
             <span className="text-xl sm:text-2xl">
-              {projects.filter((project) => project.projectStatus === value).length}
+              {climbs.filter((climb) => projectTabOf(climb) === value).length}
             </span>
           </button>
         );

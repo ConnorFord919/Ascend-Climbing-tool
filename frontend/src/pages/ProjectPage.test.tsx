@@ -6,6 +6,7 @@ import * as climbService from "../services/climbService";
 import * as photoService from "../services/photoService";
 import { testClimb } from "../test/climb";
 import { pickPhotos, testPhoto } from "../test/photo";
+import { testTimeline } from "../test/session";
 import type { ClimbTimelineEntry } from "../types/session";
 import ProjectPage from "./ProjectPage";
 
@@ -47,6 +48,7 @@ describe("ProjectPage", () => {
   it("shows each session's date, attempts and notes in the order given", async () => {
     vi.mocked(climbService.getClimbTimeline).mockResolvedValue({
       climb: testClimb(),
+      flashed: false,
       photos: [],
       entries: [
         testEntry(5, ["Worked the crux", "Try the heel hook"], { attempts: 4, highPoint: "Last move" }),
@@ -75,7 +77,7 @@ describe("ProjectPage", () => {
   });
 
   it("explains how to get notes when there are no sessions yet", async () => {
-    vi.mocked(climbService.getClimbTimeline).mockResolvedValue({ climb: testClimb(), photos: [], entries: [] });
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue(testTimeline());
     renderPage();
 
     expect(await screen.findByText(/^No sessions yet/)).toBeInTheDocument();
@@ -86,6 +88,7 @@ describe("ProjectPage", () => {
       ({ id, sessionClimbId: 5, type: "photo", text, photo: testPhoto({ id }) }) as const;
     vi.mocked(climbService.getClimbTimeline).mockResolvedValue({
       climb: testClimb(),
+      flashed: false,
       photos: [],
       entries: [testEntry(5, [], { blocks: [photoBlock(1, ""), photoBlock(2, "The crux")] })],
     });
@@ -105,6 +108,7 @@ describe("ProjectPage", () => {
   it("adds a photo to the project, and deletes one once confirmed", async () => {
     vi.mocked(climbService.getClimbTimeline).mockResolvedValue({
       climb: testClimb(),
+      flashed: false,
       photos: [testPhoto({ id: 1 })],
       entries: [],
     });
@@ -125,10 +129,9 @@ describe("ProjectPage", () => {
 
   it.each([
     ["unused", [], /climb and its photos will be deleted/],
-    ["unsent", [testEntry(5, ["Crux"])], /added to the project itself will be deleted. Your sessions keep the climb/],
     ["sent", [testEntry(5, ["Crux"], { sent: true })], /stays in your logbook with its photos/],
   ])("explains what deleting an %s project does, then deletes it", async (_kind, entries, message) => {
-    vi.mocked(climbService.getClimbTimeline).mockResolvedValue({ climb: testClimb(), photos: [], entries });
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue(testTimeline({ entries }));
     vi.mocked(climbService.deleteProject).mockRejectedValueOnce(new Error("Offline.")).mockResolvedValue();
     renderPage();
     const confirmDelete = async () => {
@@ -148,7 +151,7 @@ describe("ProjectPage", () => {
   });
 
   it("shelves the project from the menu, and then offers to move it back", async () => {
-    vi.mocked(climbService.getClimbTimeline).mockResolvedValue({ climb: testClimb(), photos: [], entries: [] });
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue(testTimeline());
     vi.mocked(climbService.updateProjectStatus).mockResolvedValue(testClimb({ projectStatus: "shelved" }));
     renderPage();
 
@@ -162,7 +165,7 @@ describe("ProjectPage", () => {
   });
 
   it("can't be deleted while a photo is uploading", async () => {
-    vi.mocked(climbService.getClimbTimeline).mockResolvedValue({ climb: testClimb(), photos: [], entries: [] });
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue(testTimeline());
     let finishUpload = () => {};
     vi.mocked(photoService.addClimbPhoto).mockImplementation(
       () => new Promise((resolve) => (finishUpload = () => resolve(testPhoto()))),
@@ -179,7 +182,7 @@ describe("ProjectPage", () => {
   });
 
   it("stays on the page the user went to while the project was being deleted", async () => {
-    vi.mocked(climbService.getClimbTimeline).mockResolvedValue({ climb: testClimb(), photos: [], entries: [] });
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue(testTimeline());
     let finishDelete = () => {};
     vi.mocked(climbService.deleteProject).mockImplementation(
       () => new Promise((resolve) => (finishDelete = resolve)),
@@ -201,18 +204,41 @@ describe("ProjectPage", () => {
     expect(screen.getByText("All sessions list")).toBeInTheDocument();
   });
 
-  it("can't be edited once it is no longer a project", async () => {
-    vi.mocked(climbService.getClimbTimeline).mockResolvedValue({
-      climb: testClimb({ isProject: false, projectStatus: null }),
-      photos: [testPhoto()],
-      entries: [testEntry(5, ["Crux"])],
-    });
+  it("stays on an unsent climb whose project was deleted, and can make it a project again", async () => {
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue(testTimeline({ entries: [testEntry(5, ["Crux"])] }));
+    vi.mocked(climbService.deleteProject).mockResolvedValue();
+    vi.mocked(climbService.makeProject).mockResolvedValue(testClimb());
+    renderPage();
+
+    await openMenu();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText(/moves to your non-projects with its photos/)).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(screen.queryByText("Project")).not.toBeInTheDocument());
+    expect(screen.getByText("Crux")).toBeInTheDocument();
+    expect(screen.getByLabelText("Choose photos")).toBeInTheDocument();
+
+    await openMenu();
+    fireEvent.click(screen.getByRole("button", { name: "Make project" }));
+    expect(await screen.findByText("Project")).toBeInTheDocument();
+    expect(climbService.makeProject).toHaveBeenCalledWith(1);
+  });
+
+  it("has no menu for a sent climb that isn't a project", async () => {
+    vi.mocked(climbService.getClimbTimeline).mockResolvedValue(
+      testTimeline({
+        climb: testClimb({ isProject: false, projectStatus: null }),
+        flashed: true,
+        entries: [testEntry(5, ["Crux"], { attempts: 1, sent: true })],
+      }),
+    );
     renderPage();
 
     expect(await screen.findByText("Crux")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Choose photos")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Delete photo" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Options for/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Flashed")).not.toBeInTheDocument(); // only in the logbook
   });
 
   it("shows an error when the project can't be loaded", async () => {

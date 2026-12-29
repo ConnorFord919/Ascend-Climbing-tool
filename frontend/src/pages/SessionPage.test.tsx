@@ -59,7 +59,7 @@ describe("SessionPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(accountService.getAccount).mockResolvedValue(testAccount());
-    vi.mocked(climbService.getClimbs).mockResolvedValue([testClimb()]);
+    vi.mocked(climbService.getUnsentClimbs).mockResolvedValue([testClimb()]);
     vi.mocked(locationService.getLocations).mockResolvedValue([]);
     vi.mocked(climbService.updateProjectStatus).mockImplementation(async (id, projectStatus) =>
       testClimb({ id, projectStatus }),
@@ -159,7 +159,7 @@ describe("SessionPage", () => {
   });
 
   it("offers a location added in the climb popup once the popup closes", async () => {
-    vi.mocked(climbService.getClimbs).mockResolvedValue([]);
+    vi.mocked(climbService.getUnsentClimbs).mockResolvedValue([]);
     vi.mocked(locationService.addLocation).mockImplementation(async (name) => {
       vi.mocked(locationService.getLocations).mockResolvedValue([{ id: 7, name }]);
       return { id: 7, name };
@@ -301,6 +301,25 @@ describe("SessionPage", () => {
     expect(climbService.updateProjectStatus).toHaveBeenCalledWith(1, "active");
   });
 
+  it("shows a high point only for projects, and keeps one a non-project already has", async () => {
+    const climb = testClimb({ id: 2, name: "Warm-up", isProject: false, projectStatus: null });
+    await renderLoaded(
+      testSession({ climbs: [testSessionClimb(), testSessionClimb({ id: 20, climb, highPoint: "Last move" })] }),
+    );
+
+    expect(section("The Slab").getByLabelText("High point")).toBeInTheDocument();
+    expect(section("Warm-up").queryByLabelText("High point")).not.toBeInTheDocument();
+
+    fireEvent.click(section("Warm-up").getByRole("switch", { name: "Sent" }));
+    await waitFor(() =>
+      expect(sessionService.updateSessionClimb).toHaveBeenCalledWith(20, {
+        attempts: 1,
+        sent: true,
+        highPoint: "Last move",
+      }),
+    );
+  });
+
   it("logs a new non-project climb from the popup and sends it", async () => {
     await renderLoaded(testSession({ climbs: [] }));
     const climb = testClimb({ id: 2, name: "Warm-up", isProject: false, projectStatus: null });
@@ -322,7 +341,7 @@ describe("SessionPage", () => {
   });
 
   it("offers existing climbs that aren't in the session yet", async () => {
-    vi.mocked(climbService.getClimbs).mockResolvedValue([testClimb(), testClimb({ id: 3, name: "Dyno" })]);
+    vi.mocked(climbService.getUnsentClimbs).mockResolvedValue([testClimb(), testClimb({ id: 3, name: "Dyno" })]);
     vi.mocked(sessionService.addSessionClimb).mockResolvedValue(
       testSessionClimb({ id: 30, climb: testClimb({ id: 3, name: "Dyno" }) }),
     );

@@ -18,10 +18,11 @@ public class ClimbsController : CurrentUserController
         _climbService = climbService;
     }
 
-    // GET api/climbs?project=true lists only projects.
+    // GET api/climbs?project=true lists only projects, and ?sent=false leaves out finished climbs.
     [HttpGet]
-    public Task<ActionResult<IReadOnlyList<ClimbResponse>>> GetClimbs([FromQuery] bool? project) =>
-        ForCurrentUserAsync(userId => _climbService.GetClimbsAsync(userId, project));
+    public Task<ActionResult<IReadOnlyList<ClimbResponse>>> GetClimbs(
+        [FromQuery] bool? project, [FromQuery] bool? sent) =>
+        ForCurrentUserAsync(userId => _climbService.GetClimbsAsync(userId, project, sent));
 
     // The climbs the user has sent, projects or not.
     [HttpGet("logbook")]
@@ -47,6 +48,32 @@ public class ClimbsController : CurrentUserController
                 userId => _climbService.UpdateProjectStatusAsync(userId, id, request));
         }
         catch (NotAProjectException ex)
+        {
+            return Problem(detail: ex.Message, statusCode: StatusCodes.Status409Conflict);
+        }
+    }
+
+    [HttpPut("{id:int}/project")]
+    public async Task<ActionResult<ClimbResponse>> MakeProject(int id)
+    {
+        try
+        {
+            return await ForCurrentUserAsync(userId => _climbService.MakeProjectAsync(userId, id));
+        }
+        catch (ClimbAlreadySentException ex)
+        {
+            return Problem(detail: ex.Message, statusCode: StatusCodes.Status409Conflict);
+        }
+    }
+
+    [HttpDelete("{id:int}")]
+    public async Task<ActionResult> DeleteClimb(int id)
+    {
+        try
+        {
+            return await ForCurrentUserNoContentAsync(userId => _climbService.DeleteClimbAsync(userId, id));
+        }
+        catch (ClimbInSessionException ex)
         {
             return Problem(detail: ex.Message, statusCode: StatusCodes.Status409Conflict);
         }

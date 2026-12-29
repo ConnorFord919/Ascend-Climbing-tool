@@ -36,7 +36,7 @@ public class ClimbsControllerTests
         var controller = CreateController(
             new UserNotFoundException(), new Claim(ClaimTypes.NameIdentifier, "1"));
 
-        var result = await controller.GetClimbs(project: true);
+        var result = await controller.GetClimbs(project: true, sent: null);
 
         Assert.Equal(StatusCodes.Status401Unauthorized, Assert.IsType<ObjectResult>(result.Result).StatusCode);
     }
@@ -64,6 +64,28 @@ public class ClimbsControllerTests
 
         var deleted = await controller.DeleteProject(1);
         Assert.Equal(StatusCodes.Status409Conflict, Assert.IsType<ObjectResult>(deleted).StatusCode);
+    }
+
+    [Fact]
+    public async Task MakeProject_SentClimb_Returns409()
+    {
+        var controller = CreateController(
+            new ClimbAlreadySentException(), new Claim(ClaimTypes.NameIdentifier, "1"));
+
+        var result = await controller.MakeProject(1);
+
+        Assert.Equal(StatusCodes.Status409Conflict, Assert.IsType<ObjectResult>(result.Result).StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteClimb_InASession_Returns409()
+    {
+        var controller = CreateController(
+            new ClimbInSessionException(), new Claim(ClaimTypes.NameIdentifier, "1"));
+
+        var result = await controller.DeleteClimb(1);
+
+        Assert.Equal(StatusCodes.Status409Conflict, Assert.IsType<ObjectResult>(result).StatusCode);
     }
 
     [Fact]

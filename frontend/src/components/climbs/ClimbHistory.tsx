@@ -6,6 +6,7 @@ import type { Climb } from "../../types/climb";
 import type { ClimbTimeline } from "../../types/session";
 import { formatDate } from "../../utils/dates";
 import ClimbPhotos from "./ClimbPhotos";
+import FlashBadge from "./FlashBadge";
 import ProjectBadge from "./ProjectBadge";
 import ProjectMenu from "./ProjectMenu";
 import TimelineEntry from "./TimelineEntry";
@@ -17,9 +18,9 @@ interface ClimbHistoryProps {
   backLabel: string;
   // Shown while the climb loads.
   loader: ReactNode;
-  // Ends with a card saying when the climb was first sent, with its totals.
+  // For the logbook: marks a flash, and ends with when the climb was first sent and its totals.
   showSendDate?: boolean;
-  // Lets photos of the climb be added and deleted, and the project itself be shelved, reopened or deleted.
+  // Lets photos of the climb be added and deleted, and gives it the ProjectMenu.
   canEdit?: boolean;
 }
 
@@ -107,7 +108,7 @@ function Timeline({ timeline, showSendDate, canEdit, onClimbChanged }: TimelineP
     }
   }
 
-  const { climb, photos, entries } = timeline;
+  const { climb, flashed, photos, entries } = timeline;
   // Entries are oldest first, so this is the first send; later ones are repeats.
   const firstSend = entries.find((entry) => entry.sent);
   const attempts = entries.reduce((total, entry) => total + entry.attempts, 0);
@@ -122,8 +123,10 @@ function Timeline({ timeline, showSendDate, canEdit, onClimbChanged }: TimelineP
             <h1 className="min-w-0 text-3xl font-bold wrap-break-word">{climb.name}</h1>
             <span className="text-xl font-semibold text-charcoal-brown-700">{climb.gradeRaw}</span>
             <ProjectBadge climb={climb} />
+            {showSendDate && flashed && <FlashBadge />}
           </div>
-          {canEdit && climb.isProject && (
+          {/* A sent climb that isn't a project belongs to the logbook. */}
+          {canEdit && (climb.isProject || !firstSend) && (
             <ProjectMenu
               climb={climb}
               entries={entries}
@@ -145,8 +148,7 @@ function Timeline({ timeline, showSendDate, canEdit, onClimbChanged }: TimelineP
         )}
       </div>
 
-      {/* Photos added to a climb that is no longer a project could end up shown nowhere. */}
-      <ClimbPhotos key={climb.id} climbId={climb.id} initial={photos} canEdit={canEdit && climb.isProject} />
+      <ClimbPhotos key={climb.id} climbId={climb.id} initial={photos} canEdit={canEdit} />
 
       {entries.length === 0 ? (
         <p className="text-charcoal-brown-600">

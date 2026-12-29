@@ -28,7 +28,7 @@ import { hasBlock, putBlock, removeBlock } from "../utils/sessionBlocks";
 interface LoadedData {
   session: Session;
   preferences: Preferences;
-  climbs: Climb[]; // all the user's climbs, newest first
+  climbs: Climb[]; // the user's unsent climbs, newest first
 }
 
 function BackLink() {
@@ -54,7 +54,7 @@ function SessionPage() {
     let cancelled = false;
     waitForSaves()
       .then(() =>
-        Promise.all([sessionService.getSession(sessionId), accountService.getAccount(), climbService.getClimbs()]),
+        Promise.all([sessionService.getSession(sessionId), accountService.getAccount(), climbService.getUnsentClimbs()]),
       )
       .then(([session, { preferences }, climbs]) => {
         if (!cancelled) {
@@ -171,8 +171,8 @@ function SessionWorkspace({ initial }: { initial: LoadedData }) {
       action: async () => {
         await sessionService.removeSessionClimb(entry.id);
         setSession((current) => ({ ...current, climbs: current.climbs.filter(({ id }) => id !== entry.id) }));
-        // Removing its only send reopens a project, so the popup's list may be out of date.
-        setClimbs(await climbService.getClimbs());
+        // Removing its only send makes a climb unsent again, so the popup's list may be out of date.
+        setClimbs(await climbService.getUnsentClimbs());
       },
     });
 

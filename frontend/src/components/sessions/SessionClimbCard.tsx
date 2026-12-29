@@ -98,17 +98,19 @@ function SessionClimbCard({ entry, onSave, onReopenProject, onRemove, children }
           </button>
         </div>
         <Toggle label="Sent" checked={draft.sent} onChange={changeSent} />
-        <label className="flex min-w-48 flex-1 items-center gap-2 font-medium">
-          <span className="shrink-0">High point</span>
-          <input
-            value={draft.highPoint}
-            onChange={(e) => update({ highPoint: e.target.value })}
-            onBlur={() => void flush()}
-            maxLength={HIGH_POINT_RULES.maxLength}
-            autoComplete="off"
-            className={`${inputClass} w-full min-w-0`}
-          />
-        </label>
+        {climb.isProject && (
+          <label className="flex min-w-48 flex-1 items-center gap-2 font-medium">
+            <span className="shrink-0">High point</span>
+            <input
+              value={draft.highPoint}
+              onChange={(e) => update({ highPoint: e.target.value })}
+              onBlur={() => void flush()}
+              maxLength={HIGH_POINT_RULES.maxLength}
+              autoComplete="off"
+              className={`${inputClass} w-full min-w-0`}
+            />
+          </label>
+        )}
       </div>
       <SaveIndicator status={status} error={error} onRetry={() => void flush()} />
 

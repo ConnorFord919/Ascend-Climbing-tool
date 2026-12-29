@@ -11,18 +11,19 @@ import { waitForSaves } from "../hooks/useAutosave";
 import * as accountService from "../services/accountService";
 import * as climbService from "../services/climbService";
 import type { Preferences } from "../types/account";
-import type { Climb, CreateClimbRequest, ProjectStatus } from "../types/climb";
-import { findProjectStatus } from "../utils/projectStatus";
+import type { Climb, CreateClimbRequest } from "../types/climb";
+import { findProjectTab, projectTabOf, type ProjectTab } from "../utils/projectStatus";
 
 interface LoadedData {
   preferences: Preferences;
-  projects: Climb[];
+  climbs: Climb[]; // every project, and the unsent climbs that aren't projects
 }
 
-const EMPTY_MESSAGES: Record<ProjectStatus, string> = {
+const EMPTY_MESSAGES: Record<ProjectTab, string> = {
   active: "No ongoing projects. Add a climb to start one.",
   sent: "No completed projects yet. Tick Sent on a project in a session to complete it.",
   shelved: "Nothing shelved. Shelve a project to set it aside for later.",
+  nonProject: "No unsent climbs outside your projects. Climbs you add without making them a project show up here.",
 };
 
 function ProjectsPage() {
@@ -34,7 +35,7 @@ function ProjectsPage() {
   const [isSaving, setIsSaving] = useState(false);
   // In the address, so refreshing or going Back from a project returns to the same tab.
   const [searchParams, setSearchParams] = useSearchParams();
-  const { value: selected, label } = findProjectStatus(searchParams.get("status"));
+  const { value: selected, label } = findProjectTab(searchParams.get("status"));
   const selectedTabRef = useRef<HTMLButtonElement>(null);
   const hasCardLeft = useRef(false);
 
@@ -49,10 +50,13 @@ function ProjectsPage() {
   useEffect(() => {
     let cancelled = false;
     waitForSaves()
-      .then(() => Promise.all([accountService.getAccount(), climbService.getProjects()]))
-      .then(([{ preferences }, projects]) => {
+      .then(() =>
+        Promise.all([accountService.getAccount(), climbService.getProjects(), climbService.getNonProjects()]),
+      )
+      .then(([{ preferences }, projects, nonProjects]) => {
         if (!cancelled) {
-          setData({ preferences, projects });
+          // Newest first, as each list already is.
+          setData({ preferences, climbs: [...projects, ...nonProjects].sort((a, b) => b.id - a.id) });
         }
       })
       .catch((err: unknown) => {
@@ -74,8 +78,8 @@ function ProjectsPage() {
     hasCardLeft.current = false;
   }, [data]);
 
-  function selectStatus(status: ProjectStatus) {
-    setSearchParams(status === "active" ? {} : { status }, { replace: true });
+  function selectTab(tab: ProjectTab) {
+    setSearchParams(tab === "active" ? {} : { status: tab }, { replace: true });
   }
 
   function showError(message: string | null) {
@@ -88,29 +92,26 @@ function ProjectsPage() {
     setIsSaving(true);
     try {
       const climb = await climbService.createClimb(request);
-      if (climb.isProject) {
-        setData((current) => current && { ...current, projects: [climb, ...current.projects] });
-        // This changes the address, so not if the user has gone to another page while waiting.
-        if (isMounted.current) {
-          selectStatus("active");
-        }
-        setNotice(`Added ${climb.name} to your projects.`);
-      } else {
-        setNotice(`Added ${climb.name}. It isn't a project, so it's not listed here.`);
+      setData((current) => current && { ...current, climbs: [climb, ...current.climbs] });
+      // This changes the address, so not if the user has gone to another page while waiting.
+      if (isMounted.current) {
+        selectTab(projectTabOf(climb));
       }
+      setNotice(`Added ${climb.name} to your ${climb.isProject ? "projects" : "non-projects"}.`);
       setIsAdding(false);
     } finally {
       setIsSaving(false);
     }
   }
 
-  function updateProjects(change: (projects: Climb[]) => Climb[], message: string) {
+  function updateClimbs(change: (climbs: Climb[]) => Climb[], message: string) {
     hasCardLeft.current = true;
-    setData((current) => current && { ...current, projects: change(current.projects) });
+    setData((current) => current && { ...current, climbs: change(current.climbs) });
     setNotice(message);
   }
 
-  const shown = data?.projects.filter((project) => project.projectStatus === selected) ?? [];
+  const shown = data?.climbs.filter((climb) => projectTabOf(climb) === selected) ?? [];
+  const listLabel = selected === "nonProject" ? label : `${label} projects`;
 
   return (
     <section>
@@ -130,10 +131,10 @@ function ProjectsPage() {
       {data && (
         <>
           <ProjectStatusTabs
-            projects={data.projects}
+            climbs={data.climbs}
             selected={selected}
             selectedRef={selectedTabRef}
-            onSelect={selectStatus}
+            onSelect={selectTab}
           />
 
           {actionError && (
@@ -148,26 +149,26 @@ function ProjectsPage() {
           {shown.length === 0 ? (
             <p className="mt-4 text-charcoal-brown-600">{EMPTY_MESSAGES[selected]}</p>
           ) : (
-            <ul aria-label={`${label} projects`} className="mt-4 grid gap-3 md:grid-cols-2">
-              {shown.map((project) => (
-                <li key={project.id} className="min-w-0">
+            <ul aria-label={listLabel} className="mt-4 grid gap-3 md:grid-cols-2">
+              {shown.map((climb) => (
+                <li key={climb.id} className="min-w-0">
                   <ClimbLink
-                    climb={project}
-                    to={`/projects/${project.id}`}
+                    climb={climb}
+                    to={`/projects/${climb.id}`}
                     action={
                       <ProjectMenu
-                        climb={project}
+                        climb={climb}
                         onError={showError}
                         onChanged={(changed) =>
-                          updateProjects(
-                            (projects) => projects.map((p) => (p.id === changed.id ? changed : p)),
-                            `Moved ${changed.name} to ${findProjectStatus(changed.projectStatus).label}.`,
+                          updateClimbs(
+                            (climbs) => climbs.map((c) => (c.id === changed.id ? changed : c)),
+                            `Moved ${changed.name} to ${findProjectTab(projectTabOf(changed)).label}.`,
                           )
                         }
                         onDeleted={() =>
-                          updateProjects(
-                            (projects) => projects.filter((p) => p.id !== project.id),
-                            `Removed ${project.name} from your projects.`,
+                          updateClimbs(
+                            (climbs) => climbs.filter((c) => c.id !== climb.id),
+                            `Removed ${climb.name} from your ${climb.isProject ? "projects" : "non-projects"}.`,
                           )
                         }
                       />

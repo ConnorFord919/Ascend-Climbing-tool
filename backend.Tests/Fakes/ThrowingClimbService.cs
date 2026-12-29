@@ -15,7 +15,7 @@ public class ThrowingClimbService : IClimbService
         _exception = exception;
     }
 
-    public Task<IReadOnlyList<ClimbResponse>> GetClimbsAsync(int userId, bool? isProject) => throw _exception;
+    public Task<IReadOnlyList<ClimbResponse>> GetClimbsAsync(int userId, bool? isProject, bool? isSent) => throw _exception;
 
     public Task<IReadOnlyList<LogbookEntryResponse>> GetLogbookAsync(int userId) => throw _exception;
 
@@ -24,6 +24,10 @@ public class ThrowingClimbService : IClimbService
     public Task<ClimbResponse> CreateClimbAsync(int userId, CreateClimbRequest request) => throw _exception;
 
     public Task<ClimbResponse> UpdateProjectStatusAsync(int userId, int climbId, UpdateProjectStatusRequest request) => throw _exception;
+
+    public Task<ClimbResponse> MakeProjectAsync(int userId, int climbId) => throw _exception;
+
+    public Task DeleteClimbAsync(int userId, int climbId) => throw _exception;
 
     public Task DeleteProjectAsync(int userId, int climbId) => throw _exception;
 

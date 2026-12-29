@@ -299,14 +299,44 @@ public sealed class PhotoTests : IDisposable
 
         await DeleteProjectAsync(userId, climb.Id);
 
-        Assert.Empty(await ClimbsAsync(s => s.GetClimbsAsync(userId, null)));
+        Assert.Empty(await ClimbsAsync(s => s.GetClimbsAsync(userId, null, null)));
+        Assert.Null(Assert.Single(await SavedMediaAsync()).ClimbId);
+    }
+
+    private async Task DeleteClimbAsync(int userId, int climbId)
+    {
+        using var db = _testDb.CreateContext();
+        await _media.CreateClimbService(db).DeleteClimbAsync(userId, climbId);
+    }
+
+    [Fact]
+    public async Task DeleteClimb_OnlyOnceItIsInNoSession_AndDetachesItsPhotos()
+    {
+        var alice = await AddUserAsync("alice");
+        var bob = await AddUserAsync("bob");
+        var (_, entry) = await AddSessionAsync(alice);
+        var climbId = entry.Climb.Id;
+        await ClimbsAsync(s => s.AddPhotoAsync(alice, climbId, TestMedia.Upload()));
+
+        await Assert.ThrowsAsync<ClimbInSessionException>(() => DeleteClimbAsync(alice, climbId));
+        Assert.Equal(climbId, Assert.Single(await SavedMediaAsync()).ClimbId);
+
+        using (var db = _testDb.CreateContext())
+        {
+            await _media.CreateSessionService(db).DeleteSessionClimbAsync(alice, entry.Id);
+        }
+
+        await Assert.ThrowsAsync<NotFoundException>(() => DeleteClimbAsync(bob, climbId));
+        await DeleteClimbAsync(alice, climbId);
+
+        Assert.Empty(await ClimbsAsync(s => s.GetClimbsAsync(alice, null, null)));
         Assert.Null(Assert.Single(await SavedMediaAsync()).ClimbId);
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task DeleteProject_InASession_KeepsTheClimbAndNotes_AndPhotosOnlyIfSent(bool sent)
+    public async Task DeleteProject_InASession_KeepsTheClimbWithItsNotesAndPhotos(bool sent)
     {
         var userId = await AddUserAsync("alice");
         var (sessionId, entry) = await AddSessionAsync(userId);
@@ -320,7 +350,7 @@ public sealed class PhotoTests : IDisposable
 
         var timeline = await ClimbsAsync(s => s.GetTimelineAsync(userId, climbId));
         Assert.Equal((false, null), (timeline.Climb.IsProject, timeline.Climb.ProjectStatus));
-        Assert.Equal(sent ? 1 : 0, timeline.Photos.Count);
+        Assert.Single(timeline.Photos);
         Assert.NotNull(Assert.Single(timeline.Entries).Blocks[^1].Photo);
         Assert.Equal(sent ? 1 : 0, (await ClimbsAsync(s => s.GetLogbookAsync(userId))).Count);
         await Assert.ThrowsAsync<NotAProjectException>(() => DeleteProjectAsync(userId, climbId));

@@ -57,7 +57,7 @@ public sealed class ClimbServiceTests : IDisposable
 
         var created = await CallAsync(s => s.CreateClimbAsync(userId, Request("Long Route", locationId: locationId)));
 
-        var saved = Assert.Single(await CallAsync(s => s.GetClimbsAsync(userId, isProject: true)));
+        var saved = Assert.Single(await CallAsync(s => s.GetClimbsAsync(userId, isProject: true, isSent: null)));
         Assert.Equivalent(created, saved);
         Assert.Equal("Long Route", saved.Name);
         Assert.Equal(Discipline.Route, saved.Discipline);
@@ -86,9 +86,9 @@ public sealed class ClimbServiceTests : IDisposable
         await CallAsync(s => s.CreateClimbAsync(userId, Request("Warm-up", isProject: false)));
         await CallAsync(s => s.CreateClimbAsync(userId, Request("Second")));
 
-        var projects = await CallAsync(s => s.GetClimbsAsync(userId, isProject: true));
-        var others = await CallAsync(s => s.GetClimbsAsync(userId, isProject: false));
-        var all = await CallAsync(s => s.GetClimbsAsync(userId, isProject: null));
+        var projects = await CallAsync(s => s.GetClimbsAsync(userId, isProject: true, isSent: null));
+        var others = await CallAsync(s => s.GetClimbsAsync(userId, isProject: false, isSent: null));
+        var all = await CallAsync(s => s.GetClimbsAsync(userId, isProject: null, isSent: null));
 
         Assert.Equal(["Second", "First"], projects.Select(c => c.Name));
         Assert.Null(Assert.Single(others).ProjectStatus);
@@ -102,7 +102,96 @@ public sealed class ClimbServiceTests : IDisposable
         var bob = await AddUserAsync("bob");
         await CallAsync(s => s.CreateClimbAsync(alice, Request("Secret")));
 
-        Assert.Empty(await CallAsync(s => s.GetClimbsAsync(bob, isProject: null)));
+        Assert.Empty(await CallAsync(s => s.GetClimbsAsync(bob, isProject: null, isSent: null)));
+    }
+
+    [Fact]
+    public async Task GetClimbs_FiltersBySent_CountingAReopenedProjectAsUnsent()
+    {
+        var userId = await AddUserAsync("alice");
+        var completed = await CallAsync(s => s.CreateClimbAsync(userId, Request("Completed")));
+        var reopened = await CallAsync(s => s.CreateClimbAsync(userId, Request("Reopened")));
+        var sentWarmUp = await CallAsync(s => s.CreateClimbAsync(userId, Request("Sent warm-up", isProject: false)));
+        var warmUp = await CallAsync(s => s.CreateClimbAsync(userId, Request("Warm-up", isProject: false)));
+        await AddSessionAsync(
+            userId, new DateOnly(2026, 12, 1), "Sends", (completed.Id, 1, []), (reopened.Id, 1, []), (sentWarmUp.Id, 1, []));
+        await MarkSentAsync("Sends"); // leaves both projects active, as if reopened
+        await AddSessionAsync(userId, new DateOnly(2026, 12, 2), "Attempts", (sentWarmUp.Id, 1, []), (warmUp.Id, 1, []));
+        await CallAsync(s => s.UpdateProjectStatusAsync(
+            userId, completed.Id, new UpdateProjectStatusRequest { ProjectStatus = ProjectStatus.Sent }));
+
+        var sent = await CallAsync(s => s.GetClimbsAsync(userId, isProject: null, isSent: true));
+        var unsent = await CallAsync(s => s.GetClimbsAsync(userId, isProject: null, isSent: false));
+        var unsentNonProjects = await CallAsync(s => s.GetClimbsAsync(userId, isProject: false, isSent: false));
+
+        Assert.Equal(["Sent warm-up", "Completed"], sent.Select(c => c.Name));
+        Assert.Equal(["Warm-up", "Reopened"], unsent.Select(c => c.Name));
+        Assert.Equal(["Warm-up"], unsentNonProjects.Select(c => c.Name));
+    }
+
+    [Fact]
+    public async Task MakeProject_UnsentClimb_BecomesActive_AndAnExistingProjectIsLeftAlone()
+    {
+        var userId = await AddUserAsync("alice");
+        var climb = await CallAsync(s => s.CreateClimbAsync(userId, Request("Warm-up", isProject: false)));
+        await AddSessionAsync(userId, new DateOnly(2026, 12, 1), "Attempts", (climb.Id, 2, []));
+
+        await CallAsync(s => s.MakeProjectAsync(userId, climb.Id));
+
+        var saved = Assert.Single(await CallAsync(s => s.GetClimbsAsync(userId, isProject: true, isSent: null)));
+        Assert.Equal((climb.Id, ProjectStatus.Active), (saved.Id, saved.ProjectStatus));
+
+        await CallAsync(s => s.UpdateProjectStatusAsync(
+            userId, climb.Id, new UpdateProjectStatusRequest { ProjectStatus = ProjectStatus.Shelved }));
+        var again = await CallAsync(s => s.MakeProjectAsync(userId, climb.Id));
+        Assert.Equal(ProjectStatus.Shelved, again.ProjectStatus);
+    }
+
+    [Fact]
+    public async Task MakeProject_SentOrAnotherUsersClimb_IsRefused()
+    {
+        var alice = await AddUserAsync("alice");
+        var bob = await AddUserAsync("bob");
+        var climb = await CallAsync(s => s.CreateClimbAsync(alice, Request("Warm-up", isProject: false)));
+        await AddSessionAsync(alice, new DateOnly(2026, 12, 1), "Send", (climb.Id, 1, []));
+        await MarkSentAsync("Send");
+
+        await Assert.ThrowsAsync<ClimbAlreadySentException>(() => CallAsync(s => s.MakeProjectAsync(alice, climb.Id)));
+        await Assert.ThrowsAsync<NotFoundException>(() => CallAsync(s => s.MakeProjectAsync(bob, climb.Id)));
+        Assert.Empty(await CallAsync(s => s.GetClimbsAsync(alice, isProject: true, isSent: null)));
+    }
+
+    // Each session's attempts and whether it was sent, oldest first.
+    [Theory]
+    [InlineData(new[] { 1 }, new[] { true }, true)]
+    [InlineData(new[] { 2 }, new[] { true }, false)]
+    [InlineData(new[] { 1, 1 }, new[] { false, true }, false)] // tried before
+    [InlineData(new[] { 1, 3 }, new[] { true, true }, true)] // repeated later
+    public async Task Flashed_MeansTheFirstAttemptEverWasTheSend(int[] attempts, bool[] sent, bool expected)
+    {
+        var userId = await AddUserAsync("alice");
+        var climb = await CallAsync(s => s.CreateClimbAsync(userId, Request("Warm-up", isProject: false)));
+        // Logged newest first: the dates decide, not when each was added.
+        for (var i = attempts.Length - 1; i >= 0; i--)
+        {
+            await AddSessionAsync(userId, new DateOnly(2026, 12, 1 + i), $"Session {i}", (climb.Id, attempts[i], []));
+            if (sent[i])
+            {
+                await MarkSentAsync($"Session {i}");
+            }
+        }
+
+        Assert.Equal(expected, Assert.Single(await CallAsync(s => s.GetLogbookAsync(userId))).Flashed);
+        Assert.Equal(expected, (await CallAsync(s => s.GetTimelineAsync(userId, climb.Id))).Flashed);
+    }
+
+    // Every climb in the session. Unlike SessionService, this doesn't complete projects.
+    private async Task MarkSentAsync(string sessionTitle)
+    {
+        using var db = _testDb.CreateContext();
+        await db.SessionClimbs
+            .Where(sc => sc.Session.Title == sessionTitle)
+            .ExecuteUpdateAsync(set => set.SetProperty(sc => sc.Sent, true));
     }
 
     [Fact]
@@ -198,7 +287,7 @@ public sealed class ClimbServiceTests : IDisposable
 
         await CallAsync(s => s.UpdateProjectStatusAsync(alice, project.Id, shelved));
 
-        var saved = Assert.Single(await CallAsync(s => s.GetClimbsAsync(alice, isProject: true)));
+        var saved = Assert.Single(await CallAsync(s => s.GetClimbsAsync(alice, isProject: true, isSent: null)));
         Assert.Equal(ProjectStatus.Shelved, saved.ProjectStatus);
         await Assert.ThrowsAsync<NotAProjectException>(
             () => CallAsync(s => s.UpdateProjectStatusAsync(alice, other.Id, shelved)));
@@ -209,7 +298,7 @@ public sealed class ClimbServiceTests : IDisposable
     [Fact]
     public async Task EveryMethod_UnknownUser_ThrowsUserNotFound()
     {
-        await Assert.ThrowsAsync<UserNotFoundException>(() => CallAsync(s => s.GetClimbsAsync(999, null)));
+        await Assert.ThrowsAsync<UserNotFoundException>(() => CallAsync(s => s.GetClimbsAsync(999, null, null)));
         await Assert.ThrowsAsync<UserNotFoundException>(() => CallAsync(s => s.CreateClimbAsync(999, Request("X"))));
         await Assert.ThrowsAsync<UserNotFoundException>(() => CallAsync(s => s.GetTimelineAsync(999, 1)));
         await Assert.ThrowsAsync<UserNotFoundException>(() => CallAsync(s => s.GetLogbookAsync(999)));

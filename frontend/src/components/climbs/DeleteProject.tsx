@@ -2,7 +2,7 @@ import type { Climb } from "../../types/climb";
 import type { ClimbTimelineEntry } from "../../types/session";
 import ConfirmDialog from "../ConfirmDialog";
 
-// What goes and what stays. Matches ClimbService.DeleteProjectAsync.
+// What goes and what stays. Matches DeleteProjectAsync and DeleteClimbAsync in ClimbService.
 function consequences(entries: ClimbTimelineEntry[]): string {
   if (entries.length === 0) {
     return "The climb and its photos will be deleted. This can't be undone.";
@@ -10,7 +10,7 @@ function consequences(entries: ClimbTimelineEntry[]): string {
   if (entries.some((entry) => entry.sent)) {
     return "It will no longer be a project. The climb stays in your logbook with its photos, and your session notes are kept.";
   }
-  return "Photos you added to the project itself will be deleted. Your sessions keep the climb, with their notes and photos, but it will no longer be a project. This can't be undone.";
+  return "It will no longer be a project. The climb moves to your non-projects with its photos, and your session notes are kept.";
 }
 
 interface DeleteProjectProps {
@@ -20,7 +20,7 @@ interface DeleteProjectProps {
   onClose: () => void;
 }
 
-// Asks before a project is deleted, saying what that will do.
+// Asks before a project or other climb is deleted, saying what that will do.
 function DeleteProject({ climb, entries, onConfirm, onClose }: DeleteProjectProps) {
   return (
     <ConfirmDialog

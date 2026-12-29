@@ -6,6 +6,9 @@ public class ClimbTimelineResponse
 {
     public ClimbResponse Climb { get; set; } = new();
 
+    // Sent on the first attempt ever logged on it.
+    public bool Flashed { get; set; }
+
     // Photos of the climb itself, oldest first. Those in session notes are in Entries.
     public IReadOnlyList<PhotoResponse> Photos { get; set; } = [];
 

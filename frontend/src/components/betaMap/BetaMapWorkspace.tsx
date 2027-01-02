@@ -1,15 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useBlocker } from "react-router";
-import { BETA_MAP_RULES, CLIMB_PHOTO_RULES } from "../../config";
+import { BETA_MAP_RULES, PHOTO_LIMITS } from "../../config";
 import { waitForSaves } from "../../hooks/useAutosave";
-import { climbUploadsKey } from "../../hooks/usePhotoUploads";
+import { climbUploadsKey, settleUploads } from "../../hooks/usePhotoUploads";
 import { ApiError } from "../../services/apiError";
 import { getDraft } from "../../services/draftStorage";
 import * as betaMapService from "../../services/betaMapService";
 import * as photoService from "../../services/photoService";
-import type { BetaMap, NodePlace, SaveNodeTextRequest } from "../../types/betaMap";
+import type { BetaMap, HighPoint, NodePlace, SaveNodeTextRequest } from "../../types/betaMap";
 import type { Photo } from "../../types/photo";
-import { insertNode, isSameDrawing, moveNode, nodeDraftKey, type Point } from "../../utils/betaMap";
+import {
+  insertNode,
+  isEmptyHighPoint,
+  isSameDrawing,
+  moveNode,
+  nodeDraftKey,
+  nodeName,
+  type Point,
+} from "../../utils/betaMap";
 import { formatShortDate } from "../../utils/dates";
 import { createUploadId } from "../../utils/uploadId";
 import Button from "../Button";
@@ -17,39 +25,60 @@ import ConfirmDialog from "../ConfirmDialog";
 import { iconButtonClass } from "../formStyles";
 import { BackIcon } from "../icons";
 import AddPhotoButton from "../photos/AddPhotoButton";
+import PhotoThumbnail from "../photos/PhotoThumbnail";
 import BetaMapStage from "./BetaMapStage";
+import HighPointPanel from "./HighPointPanel";
+import HighPointSection from "./HighPointSection";
+import HighPointSummary from "./HighPointSummary";
 import NodePanel from "./NodePanel";
 
 // "opening" is the moment between pressing Edit map and editing, while notes finish saving.
 type Mode = "viewing" | "opening" | "editing";
 type Question = "cancel" | "deleteNode" | "loadLatest";
 
+// Without a session, only the starting version can be edited. Once the climb has been added to a
+// session elsewhere, its map is edited from there.
+const isEditedElsewhere = ({ session, savesTo }: BetaMap) => session === null && savesTo !== null;
+
 // Nodes whose notes were left unsaved by an earlier visit. Opening their panels saves them.
-const nodesWithDrafts = ({ climb, isCurrent, nodes }: BetaMap) =>
-  isCurrent ? nodes.map(({ id }) => id).filter((id) => getDraft(nodeDraftKey(climb.id, id)) !== null) : [];
+const nodesWithDrafts = ({ climb, session, nodes }: BetaMap) =>
+  nodes.map(({ id }) => id).filter((id) => getDraft(nodeDraftKey(climb.id, session?.id ?? null, id)) !== null);
+
+const NO_HIGH_POINT: HighPoint = { nodeId: null, note: "", textRevision: 0, photos: [] };
+
+const asideClass =
+  "flex flex-col gap-4 bg-white p-4 md:w-80 md:overflow-y-auto md:border-l md:border-charcoal-brown-200 lg:w-96";
 
 const isUnanswered = (err: unknown) => !(err instanceof ApiError) || err.status === undefined;
 
 interface BetaMapWorkspaceProps {
   initial: BetaMap;
   backTo: string;
+  // Starts at the highpoint, with its details open.
+  openHighPoint: boolean;
+  // Sessions are edited from the Sessions page, and only looked back at from a climb's own page.
+  canEdit: boolean;
 }
 
 // The loaded map. Viewing it, nodes can be selected and their notes edited; the nodes
 // themselves only change while editing, and are saved all at once.
-function BetaMapWorkspace({ initial, backTo }: BetaMapWorkspaceProps) {
+function BetaMapWorkspace({ initial, backTo, openHighPoint, canEdit: canEditAtFirst }: BetaMapWorkspaceProps) {
+  const initialNode = openHighPoint ? initial.nodes.find(({ id }) => id === initial.highPoint?.nodeId) : undefined;
   const [map, setMap] = useState(initial);
   const [mode, setMode] = useState<Mode>("viewing");
   // Every drawing since editing began, for Undo. The last is the one shown.
   const [history, setHistory] = useState<NodePlace[][]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [photoId, setPhotoId] = useState(initial.nodes[0]?.photoId ?? initial.photos[0]?.id);
+  const [selectedId, setSelectedId] = useState<string | null>(initialNode?.id ?? null);
+  const [photoId, setPhotoId] = useState((initialNode ?? initial.nodes[0])?.photoId ?? initial.photos[0]?.id);
+  const [isHighPointOpen, setIsHighPointOpen] = useState(openHighPoint);
   const [question, setQuestion] = useState<Question | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [hasConflict, setHasConflict] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Nodes whose panel is on the page, though only the selected one is shown.
-  const [openIds, setOpenIds] = useState(() => nodesWithDrafts(initial));
+  const [openIds, setOpenIds] = useState(() => [
+    ...new Set([...(initialNode ? [initialNode.id] : []), ...(canEditAtFirst ? nodesWithDrafts(initial) : [])]),
+  ]);
   // Nodes whose title and notes couldn't be saved.
   const [failedIds, setFailedIds] = useState<string[]>([]);
   // Goes up when the latest map replaces this one, so saves from before that are told apart.
@@ -58,23 +87,36 @@ function BetaMapWorkspace({ initial, backTo }: BetaMapWorkspaceProps) {
   // Drawings, and texts by node, that were sent without an answer, so any may have been saved.
   const unanswered = useRef<NodePlace[][]>([]);
   const unansweredTexts = useRef(new Map<string, SaveNodeTextRequest[]>());
+  // A photo was added or deleted without an answer, so the server's map may be newer.
+  const isStale = useRef(false);
   const [isReloading, setIsReloading] = useState(false);
-  const textSaves = useRef<Promise<unknown>>(Promise.resolve());
+  const nodeSaves = useRef<Promise<unknown>>(Promise.resolve());
 
   const climb = map.climb;
+  const sessionId = map.session?.id ?? null;
+  const canEdit = canEditAtFirst && !isEditedElsewhere(map);
   const isEditing = mode === "editing";
   const nodes = isEditing ? history[history.length - 1] : map.nodes;
   const isDirty = isEditing && !isSameDrawing(nodes, map.nodes);
   const selectedIndex = nodes.findIndex(({ id }) => id === selectedId);
   const photo = map.photos.find(({ id }) => id === photoId) ?? map.photos[0];
   const canAddPhotos =
-    map.isCurrent && map.photos.length - map.removedPhotoIds.length < CLIMB_PHOTO_RULES.maxPhotos;
+    canEdit && map.photos.length - map.removedPhotoIds.length < PHOTO_LIMITS.climb;
 
-  // Kept in a ref as well, for code that has been waiting for a save.
-  function showMap(next: BetaMap) {
-    const shown = { ...next, session: latest.current.map.session };
+  const highPointId = map.highPoint?.nodeId ?? null;
+  const highPointIndex = nodes.findIndex(({ id }) => id === highPointId);
+
+  // Kept in a ref as well, for code that has been waiting for a save. Saving the map doesn't
+  // change the highpoint, so the one here stays: the answer's may be older.
+  function showMap(next: BetaMap, highPoint = latest.current.map.highPoint) {
+    const shown = { ...next, session: latest.current.map.session, highPoint };
     latest.current.map = shown;
     setMap(shown);
+  }
+
+  function showHighPoint(changes: Partial<HighPoint>) {
+    const { map: current } = latest.current;
+    showMap(current, { ...(current.highPoint ?? NO_HIGH_POINT), ...changes });
   }
 
   function showConflict(isConflict: boolean) {
@@ -100,8 +142,8 @@ function BetaMapWorkspace({ initial, backTo }: BetaMapWorkspaceProps) {
   }
 
   function nameOf(index: number): string {
-    const title = map.nodes.find(({ id }) => id === nodes[index].id)?.title.trim();
-    return `Node ${index + 1}${title ? `: ${title}` : ""}`;
+    const title = map.nodes.find(({ id }) => id === nodes[index].id)?.title;
+    return nodeName(index + 1, title ?? "");
   }
 
   // If an earlier try was saved but its answer got lost, the conflict is with ourselves.
@@ -110,17 +152,17 @@ function BetaMapWorkspace({ initial, backTo }: BetaMapWorkspaceProps) {
     try {
       let saved: BetaMap;
       try {
-        saved = await betaMapService.saveNodeText(climb.id, nodeId, request);
+        saved = await betaMapService.saveNodeText(climb.id, sessionId, nodeId, request);
       } catch (err) {
         if (!(err instanceof ApiError && err.status === 409) || earlier.length === 0) {
           throw err;
         }
-        const stored = (await betaMapService.getBetaMap(climb.id, null)).nodes.find(({ id }) => id === nodeId);
+        const stored = (await betaMapService.getBetaMap(climb.id, sessionId)).nodes.find(({ id }) => id === nodeId);
         if (!stored || !earlier.some(({ title, notes }) => title === stored.title && notes === stored.notes)) {
           throw err;
         }
         const { textRevision } = stored;
-        saved = await betaMapService.saveNodeText(climb.id, nodeId, { ...request, textRevision });
+        saved = await betaMapService.saveNodeText(climb.id, sessionId, nodeId, { ...request, textRevision });
       }
       unansweredTexts.current.delete(nodeId);
       return saved;
@@ -133,13 +175,43 @@ function BetaMapWorkspace({ initial, backTo }: BetaMapWorkspaceProps) {
   }
 
   // One at a time, because each answer is the whole map.
-  async function saveText(nodeId: string, request: SaveNodeTextRequest): Promise<number> {
-    const save = textSaves.current.then(() => sendText(nodeId, request));
-    textSaves.current = save.catch(() => {});
+  function inOrder(send: () => Promise<BetaMap>): Promise<BetaMap> {
+    const save = nodeSaves.current.then(send);
+    nodeSaves.current = save.catch(() => {});
+    return save;
+  }
+
+  async function changePhotos(send: () => Promise<BetaMap>): Promise<BetaMap> {
     try {
-      const saved = await save;
+      const saved = await inOrder(send);
+      isStale.current = false;
+      return saved;
+    } catch (err) {
+      if (isUnanswered(err)) {
+        isStale.current = true;
+      } else if (err instanceof ApiError && (err.status === 409 || err.status === 404)) {
+        showConflict(true);
+      }
+      throw err;
+    }
+  }
+
+  // An upload may finish after the map was loaded again, or come from an earlier visit. With the
+  // same revision the photo is already shown, and the rest of the answer may be out of date.
+  function showIfNewer(saved: BetaMap) {
+    if (saved.revision > latest.current.map.revision) {
+      showMap(saved);
+    }
+  }
+
+  async function saveText(nodeId: string, request: SaveNodeTextRequest): Promise<number> {
+    try {
+      const saved = await inOrder(() => sendText(nodeId, request));
       if (loadNumber === latest.current.loadNumber) {
-        showMap(saved);
+        // Unless an upload from an earlier visit has brought a newer map meanwhile.
+        if (saved.revision >= latest.current.map.revision) {
+          showMap(saved);
+        }
         showFailed(nodeId, false);
       }
       return saved.nodes.find(({ id }) => id === nodeId)?.textRevision ?? request.textRevision;
@@ -161,11 +233,29 @@ function BetaMapWorkspace({ initial, backTo }: BetaMapWorkspaceProps) {
       return;
     }
     let cancelled = false;
-    void waitForSaves().then(() => {
+    async function startEditing() {
+      const { climb: { id: climbId }, session, nodes: shown } = latest.current.map;
+      const shownIn = session?.id ?? null;
+      await waitForSaves();
+      const hasUnseenPhotos = await settleUploads(shown.map(({ id }) => nodeDraftKey(climbId, shownIn, id)));
+      if (hasUnseenPhotos || isStale.current) {
+        const loaded = await betaMapService.getBetaMap(climbId, shownIn);
+        if (cancelled) {
+          return;
+        }
+        isStale.current = false;
+        showMap(loaded);
+      }
       if (!cancelled) {
-        const { map: current, failedIds: unsaved } = latest.current;
+        const { map: current, failedIds: unsaved, hasConflict: isConflict } = latest.current;
         setHistory([current.nodes.map(({ id, photoId: on, x, y }) => ({ id, photoId: on, x, y }))]);
-        setMode(unsaved.length > 0 ? "viewing" : "editing");
+        setMode(unsaved.length > 0 || isConflict || isEditedElsewhere(current) ? "viewing" : "editing");
+      }
+    }
+    startEditing().catch((err: unknown) => {
+      if (!cancelled) {
+        setError(err instanceof Error ? err.message : "Could not load the beta map.");
+        setMode("viewing");
       }
     });
     return () => {
@@ -217,7 +307,8 @@ function BetaMapWorkspace({ initial, backTo }: BetaMapWorkspaceProps) {
 
   function askToDeleteNode() {
     const saved = map.nodes.find(({ id }) => id === selectedId);
-    if (saved && (saved.title.trim() !== "" || saved.notes.trim() !== "")) {
+    const hasDetails = saved && (saved.title.trim() !== "" || saved.notes.trim() !== "" || saved.photos.length > 0);
+    if (selectedId === highPointId || hasDetails) {
       setQuestion("deleteNode");
     } else {
       deleteNode();
@@ -225,14 +316,14 @@ function BetaMapWorkspace({ initial, backTo }: BetaMapWorkspaceProps) {
   }
 
   // An unanswered try may have deleted a node that has been put back since. To the server that
-  // is a new node, without its title and notes, and with a textRevision of 0. If this fails
-  // halfway, saving again does the rest.
+  // is a new node, without its title and notes, and with a textRevision of 0. (sendDrawing puts
+  // back its photos.) If this fails halfway, saving again does the rest.
   async function restoreTexts(saved: BetaMap): Promise<BetaMap> {
     let restored = saved;
     for (const { id, title, notes } of map.nodes) {
       const node = saved.nodes.find((other) => other.id === id);
       if (node?.textRevision === 0 && node.title === "" && node.notes === "" && (title !== "" || notes !== "")) {
-        restored = await betaMapService.saveNodeText(climb.id, id, { title, notes, textRevision: 0 });
+        restored = await betaMapService.saveNodeText(climb.id, sessionId, id, { title, notes, textRevision: 0 });
       }
     }
     if (restored !== saved) {
@@ -244,21 +335,25 @@ function BetaMapWorkspace({ initial, backTo }: BetaMapWorkspaceProps) {
   }
 
   // If an earlier try was saved but its answer got lost, the conflict is with ourselves.
-  async function sendDrawing(revision: number): Promise<BetaMap> {
+  async function sendDrawing(): Promise<BetaMap> {
     try {
-      return await betaMapService.saveBetaMap(climb.id, { revision, nodes });
+      return await betaMapService.saveBetaMap(climb.id, sessionId, { revision: map.revision, nodes });
     } catch (err) {
       if (!(err instanceof ApiError && err.status === 409) || unanswered.current.length === 0) {
         throw err;
       }
-      const stored = await betaMapService.getBetaMap(climb.id, null);
+      const stored = await betaMapService.getBetaMap(climb.id, sessionId);
       const isOurs =
-        stored.revision <= revision + unanswered.current.length &&
+        stored.revision <= map.lastRevision + unanswered.current.length &&
         unanswered.current.some((drawing) => isSameDrawing(stored.nodes, drawing));
       if (!isOurs) {
         throw err;
       }
-      return betaMapService.saveBetaMap(climb.id, { revision: stored.revision, nodes });
+      const withPhotos = nodes.map((node) => {
+        const notePhotoIds = map.nodes.find(({ id }) => id === node.id)?.photos.map(({ id }) => id) ?? [];
+        return notePhotoIds.length > 0 ? { ...node, notePhotoIds } : node;
+      });
+      return betaMapService.saveBetaMap(climb.id, sessionId, { revision: stored.revision, nodes: withPhotos });
     }
   }
 
@@ -271,7 +366,7 @@ function BetaMapWorkspace({ initial, backTo }: BetaMapWorkspaceProps) {
     setIsSaving(true);
     setError(null);
     try {
-      const saved = await sendDrawing(map.revision);
+      const saved = await sendDrawing();
       showMap(unanswered.current.length > 0 ? await restoreTexts(saved) : saved);
       unanswered.current = [];
       stopEditing();
@@ -294,10 +389,11 @@ function BetaMapWorkspace({ initial, backTo }: BetaMapWorkspaceProps) {
     setIsReloading(true);
     try {
       await waitForSaves(); // a save still running could otherwise clear a restored draft
-      const loaded = await betaMapService.getBetaMap(climb.id, null);
+      const loaded = await inOrder(() => betaMapService.getBetaMap(climb.id, sessionId));
+      isStale.current = false;
       latest.current.loadNumber += 1;
       setLoadNumber(latest.current.loadNumber);
-      showMap(loaded);
+      showMap(loaded, loaded.highPoint);
       showConflict(false);
       latest.current.failedIds = [];
       setFailedIds([]);
@@ -322,6 +418,23 @@ function BetaMapWorkspace({ initial, backTo }: BetaMapWorkspaceProps) {
 
   // Moving to another page in the app, and closing or reloading the tab.
   const blocker = useBlocker(isDirty);
+
+  const canUndo = isEditing && history.length > 1 && !isSaving;
+  const canUseUndoKey = canUndo && question === null && blocker.state !== "blocked";
+  useEffect(() => {
+    if (!canUseUndoKey) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        undo();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [canUseUndoKey]);
+
   const isLeaving = useRef(false);
   useEffect(() => {
     if (!isDirty) {
@@ -341,9 +454,55 @@ function BetaMapWorkspace({ initial, backTo }: BetaMapWorkspaceProps) {
       uploadsKey={climbUploadsKey(climb.id)}
       upload={(file, uploadId) => photoService.addClimbPhoto(climb.id, file, uploadId)}
       onAdded={showPhoto}
-      room={CLIMB_PHOTO_RULES.maxPhotos - (map.photos.length - map.removedPhotoIds.length)}
+      room={PHOTO_LIMITS.climb - (map.photos.length - map.removedPhotoIds.length)}
       className="rounded border border-dashed border-charcoal-brown-300 px-3 py-1 text-sm text-charcoal-brown-600"
     />
+  );
+
+  const highPointSection = canEdit && sessionId !== null ? (
+    <HighPointPanel
+      key={loadNumber}
+      climbId={climb.id}
+      sessionId={sessionId}
+      highPoint={map.highPoint}
+      getHighPoint={() => latest.current.map.highPoint}
+      markedName={highPointIndex >= 0 ? nameOf(highPointIndex) : null}
+      selectedId={selectedIndex >= 0 ? selectedId : null}
+      isOpen={isHighPointOpen}
+      onToggle={() => setIsHighPointOpen((isOpen) => !isOpen)}
+      takesFocus={openHighPoint && loadNumber === 0}
+      onChanged={(changes) => {
+        if (loadNumber === latest.current.loadNumber) {
+          showHighPoint(changes);
+        }
+      }}
+      onConflict={() => {
+        if (loadNumber === latest.current.loadNumber) {
+          showConflict(true);
+        }
+      }}
+    />
+  ) : (
+    <HighPointSection
+      isOpen={isHighPointOpen}
+      onToggle={() => setIsHighPointOpen((isOpen) => !isOpen)}
+      takesFocus={openHighPoint && loadNumber === 0}
+    >
+      {map.highPoint && (highPointIndex >= 0 || !isEmptyHighPoint({ ...map.highPoint, nodeId: null })) ? (
+        <HighPointSummary
+          nodeName={highPointIndex >= 0 ? nameOf(highPointIndex) : null}
+          note={map.highPoint.note}
+          photos={map.highPoint.photos}
+        />
+      ) : (
+        <p className="text-charcoal-brown-600">No highpoint yet.</p>
+      )}
+      {canEdit && (
+        <p className="text-sm text-charcoal-brown-600">
+          A highpoint belongs to a session. To set one, add this climb to a session first.
+        </p>
+      )}
+    </HighPointSection>
   );
 
   return (
@@ -362,23 +521,17 @@ function BetaMapWorkspace({ initial, backTo }: BetaMapWorkspaceProps) {
             {climb.name} <span className="font-semibold text-charcoal-brown-700">{climb.gradeRaw}</span>
           </h1>
           <p className="text-sm text-charcoal-brown-600">
-            {map.isCurrent
+            {canEdit
               ? `Saving to: ${map.savesTo ? formatShortDate(map.savesTo.date) : "starting version"}`
-              : `Read-only, as it was on ${formatShortDate(map.session!.date)}`}
+              : `Read-only${map.savesTo ? `, as it was on ${formatShortDate(map.savesTo.date)}` : ""}. To change it, open the session from the Sessions page.`}
           </p>
         </div>
-        {!map.isCurrent && (
-          <Link
-            to={`/climbs/${climb.id}/beta-map`}
-            state={{ backTo }}
-            className="font-semibold text-periwinkle-600 hover:underline"
-          >
-            View the current map
-          </Link>
-        )}
-        {map.isCurrent && photo && !isEditing && (
+        {canEdit && photo && !isEditing && (
           <Button
-            onClick={() => setMode("opening")}
+            onClick={() => {
+              setError(null);
+              setMode("opening");
+            }}
             isLoading={mode === "opening" || isReloading}
             loadingLabel={isReloading ? "Loading the latest map…" : "Saving your notes…"}
             disabled={hasConflict}
@@ -388,7 +541,13 @@ function BetaMapWorkspace({ initial, backTo }: BetaMapWorkspaceProps) {
         )}
         {isEditing && (
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={undo} disabled={history.length < 2 || isSaving}>
+            <Button
+              variant="secondary"
+              onClick={undo}
+              disabled={!canUndo}
+              title="Undo (Ctrl+Z)"
+              aria-keyshortcuts="Control+Z Meta+Z"
+            >
               Undo
             </Button>
             <Button
@@ -415,7 +574,7 @@ function BetaMapWorkspace({ initial, backTo }: BetaMapWorkspaceProps) {
       )}
       {!hasConflict && failedElsewhere >= 0 && (
         <div role="alert" className="flex flex-wrap items-center gap-x-3 bg-red-100 px-3 py-2 text-red-700">
-          <p>The notes of node {failedElsewhere + 1} aren't saved.</p>
+          <p>The notes of move {failedElsewhere + 1} aren't saved.</p>
           <Button variant="inline" onClick={() => select(nodes[failedElsewhere].id)}>
             Show them
           </Button>
@@ -427,22 +586,23 @@ function BetaMapWorkspace({ initial, backTo }: BetaMapWorkspaceProps) {
         </p>
       )}
 
-      {!photo ? (
-        <div className="mx-auto flex max-w-md flex-col items-center gap-4 px-6 py-16 text-center">
-          {map.isCurrent ? (
-            <>
-              <h2 className="text-xl font-bold">Add a photo first</h2>
-              <p className="text-charcoal-brown-600">
-                A beta map is drawn over a photo of the climb. Choose one that shows all of it.
-              </p>
-              {addPhoto}
-            </>
-          ) : (
-            <p className="text-charcoal-brown-600">There was no beta map yet at this point.</p>
-          )}
-        </div>
-      ) : (
-        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+      {/* The side panel keeps its place when the first photo is added, and so what is typed in it. */}
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        {!photo ? (
+          <div className="mx-auto flex max-w-md flex-col items-center gap-4 px-6 py-16 text-center">
+            {canEdit ? (
+              <>
+                <h2 className="text-xl font-bold">Add a photo first</h2>
+                <p className="text-charcoal-brown-600">
+                  A beta map is drawn over a photo of the climb. Choose one that shows all of it.
+                </p>
+                {addPhoto}
+              </>
+            ) : (
+              <p className="text-charcoal-brown-600">There was no beta map yet at this point.</p>
+            )}
+          </div>
+        ) : (
           <div className="flex min-w-0 flex-col md:min-h-0 md:flex-1">
             {(map.photos.length > 1 || addPhoto) && (
               <div className="flex flex-wrap items-center gap-2 px-3 py-2">
@@ -460,7 +620,7 @@ function BetaMapWorkspace({ initial, backTo }: BetaMapWorkspaceProps) {
                       }`}
                     >
                       Photo {index + 1}
-                      {map.isCurrent && map.removedPhotoIds.includes(id) && " (removed from climb)"}
+                      {canEdit && map.removedPhotoIds.includes(id) && " (removed from climb)"}
                     </button>
                   ))}
                 {!isEditing && addPhoto}
@@ -472,7 +632,8 @@ function BetaMapWorkspace({ initial, backTo }: BetaMapWorkspaceProps) {
                 photo={photo}
                 photoName={`Photo of ${climb.name}`}
                 nodes={nodes}
-                nameOf={nameOf}
+                nameOf={(index) => nameOf(index) + (index === highPointIndex ? ", highpoint" : "")}
+                highPointId={highPointId}
                 selectedId={selectedId}
                 onSelect={select}
                 editing={
@@ -483,73 +644,101 @@ function BetaMapWorkspace({ initial, backTo }: BetaMapWorkspaceProps) {
               />
             </div>
           </div>
+        )}
 
-          <aside
-            aria-label={isEditing ? "Editing" : "Node details"}
-            className="flex flex-col gap-4 bg-white p-4 md:w-80 md:overflow-y-auto md:border-l md:border-charcoal-brown-200 lg:w-96"
-          >
-            {isEditing ? (
-              <>
-                <p className="text-charcoal-brown-600">
-                  Tap the photo to add a node, or a line to insert one there. Drag a node to move it.
-                </p>
-                {selectedIndex >= 0 && (
-                  <div className="flex items-center justify-between gap-3">
-                    <h2 className="min-w-0 font-bold wrap-break-word">{nameOf(selectedIndex)}</h2>
-                    <Button variant="danger" onClick={askToDeleteNode} disabled={isSaving}>
-                      Delete node
-                    </Button>
-                  </div>
-                )}
-              </>
-            ) : nodes.length === 0 ? (
-              <p className="text-charcoal-brown-600">No nodes yet. Press Edit map to mark the critical points.</p>
-            ) : (
-              <>
+        <aside
+          aria-label={isEditing ? "Editing" : "Node details"}
+          className={asideClass}
+        >
+          {isEditing ? (
+            <>
+              <p className="text-charcoal-brown-600">
+                Tap the photo to add a node, or a line to insert one there. Drag a node to move it.
+              </p>
+              {selectedIndex >= 0 && (
                 <div className="flex items-center justify-between gap-3">
-                  <Button
-                    variant="secondary"
-                    onClick={() => select(nodes[selectedIndex - 1].id)}
-                    disabled={selectedIndex <= 0}
-                  >
-                    Previous
-                  </Button>
-                  <span className="text-sm text-charcoal-brown-600">
-                    {selectedIndex >= 0 ? `${selectedIndex + 1} of ${nodes.length}` : `${nodes.length} nodes`}
-                  </span>
-                  <Button
-                    variant="secondary"
-                    onClick={() => select(nodes[selectedIndex + 1].id)}
-                    disabled={selectedIndex === nodes.length - 1}
-                  >
-                    Next
+                  <h2 className="min-w-0 font-bold wrap-break-word">{nameOf(selectedIndex)}</h2>
+                  <Button variant="danger" onClick={askToDeleteNode} disabled={isSaving}>
+                    Delete node
                   </Button>
                 </div>
-                {!selected && <p className="text-charcoal-brown-600">Select a node to see its notes.</p>}
-                {selected && !map.isCurrent && (
-                  <div className="wrap-break-word">
-                    <h2 className="text-lg font-bold">{selected.title.trim() || `Node ${selectedIndex + 1}`}</h2>
-                    <p className="whitespace-pre-wrap">{selected.notes.trim() || "No notes."}</p>
-                  </div>
-                )}
-              </>
-            )}
-            {map.isCurrent &&
-              map.nodes
-                .filter(({ id }) => id === selectedId || openIds.includes(id))
-                .map((node) => (
-                  <NodePanel
-                    key={`${node.id}/${loadNumber}`}
-                    climbId={climb.id}
-                    node={node}
-                    isHidden={node.id !== selectedId || mode !== "viewing"}
-                    isClosing={mode === "opening"}
-                    onSave={saveText}
-                  />
-                ))}
-          </aside>
-        </div>
-      )}
+              )}
+            </>
+          ) : !photo ? null : nodes.length === 0 ? (
+            <p className="text-charcoal-brown-600">
+              {canEdit
+                ? "No nodes yet. Press Edit map to mark the moves, from the start to the finish."
+                : "There was no beta map yet at this point."}
+            </p>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-3">
+                <Button
+                  variant="secondary"
+                  onClick={() => select(nodes[selectedIndex - 1].id)}
+                  disabled={selectedIndex <= 0}
+                >
+                  Previous
+                </Button>
+                <span className="text-sm text-charcoal-brown-600">
+                  {selectedIndex >= 0 ? `${selectedIndex + 1} of ${nodes.length}` : `${nodes.length} ${nodes.length === 1 ? "move" : "moves"}`}
+                </span>
+                <Button
+                  variant="secondary"
+                  onClick={() => select(nodes[selectedIndex + 1].id)}
+                  disabled={selectedIndex === nodes.length - 1}
+                >
+                  Next
+                </Button>
+              </div>
+              {!selected && <p className="text-charcoal-brown-600">Select a move to see its notes.</p>}
+              {selected && (
+                <div className="flex items-center justify-between gap-3 border-l-4 border-royal-orchid-400 pl-3">
+                  <h2 className="min-w-0 text-xl font-bold wrap-break-word">{nameOf(selectedIndex)}</h2>
+                  {(selectedIndex === 0 || selectedIndex === nodes.length - 1) && (
+                    <span className="rounded-full bg-amethyst-100 px-2 py-0.5 text-xs font-semibold text-amethyst-800">
+                      {selectedIndex === 0 ? "Start" : "Finish"}
+                    </span>
+                  )}
+                </div>
+              )}
+              {selected && !canEdit && (
+                <div className="flex flex-col items-start gap-3 wrap-break-word">
+                  <p className="max-w-full whitespace-pre-wrap">{selected.notes.trim() || "No notes."}</p>
+                  {selected.photos.map((notePhoto) => (
+                    <PhotoThumbnail key={notePhoto.id} photo={notePhoto} caption="Move" />
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+          {canEdit &&
+            map.nodes
+              .filter(({ id }) => id === selectedId || openIds.includes(id))
+              .map((node) => (
+                <NodePanel
+                  key={`${node.id}/${loadNumber}`}
+                  climbId={climb.id}
+                  sessionId={sessionId}
+                  node={node}
+                  isHidden={node.id !== selectedId || mode !== "viewing"}
+                  isClosing={mode === "opening"}
+                  onSave={saveText}
+                  onAddPhoto={(nodeId, file, uploadId) =>
+                    changePhotos(() => photoService.addNodePhoto(climb.id, sessionId, nodeId, file, uploadId))
+                  }
+                  onPhotoAdded={showIfNewer}
+                  onDeletePhoto={async (nodeId, photoId) =>
+                    showIfNewer(await changePhotos(() => betaMapService.deleteNodePhoto(climb.id, sessionId, nodeId, photoId)))
+                  }
+                />
+              ))}
+          {/* Stays on the page while editing, so a change that couldn't be saved isn't forgotten. */}
+          <div hidden={mode !== "viewing"} className="flex flex-col gap-4 [&[hidden]]:hidden">
+            {highPointSection}
+          </div>
+        </aside>
+      </div>
 
       {question === "cancel" && (
         <ConfirmDialog
@@ -562,8 +751,12 @@ function BetaMapWorkspace({ initial, backTo }: BetaMapWorkspaceProps) {
       )}
       {question === "deleteNode" && (
         <ConfirmDialog
-          title="Delete this node?"
-          message="Its title and notes go with it when you save. Older sessions keep theirs."
+          title={selectedId === highPointId ? "Delete your highpoint node?" : "Delete this node?"}
+          message={
+            selectedId === highPointId
+              ? "When you save, the map shows no highpoint until you mark another node. The highpoint's own note and photos are kept, and older sessions don't change."
+              : "Its title, notes and photos go with it when you save. Older sessions keep theirs."
+          }
           confirmLabel="Delete node"
           onConfirm={deleteNode}
           onClose={() => setQuestion(null)}

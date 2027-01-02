@@ -1,7 +1,7 @@
 namespace Ascend.Api.Models;
 
 // A stored photo. Its files live in IMediaStorage; this row says whose they are and where.
-// It is in use while a Block or a BetaMapNode points at it or ClimbId is set. MediaService deletes the
+// It is in use while a Block, a BetaMapNode or a HighPoint points at it, or ClimbId is set. MediaService deletes the
 // files and row of anything left unused, so to delete a photo just detach it.
 public class Media
 {

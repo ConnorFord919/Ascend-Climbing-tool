@@ -19,13 +19,23 @@ describe("photoService", () => {
     await photoService.addSessionPhoto(5, 10, photo, "id-1");
     await photoService.addSessionPhoto(5, null, photo, "id-2");
     await photoService.addClimbPhoto(1, photo, "id-3");
+    await photoService.addHighPointPhoto(1, 5, photo, "id-4");
+    await photoService.addNodePhoto(1, null, "a", photo, "id-5");
+    await photoService.addNodePhoto(1, 5, "a", photo, "id-6");
 
     const calls = vi.mocked(apiClient.post).mock.calls;
-    expect(calls.map(([url]) => url)).toEqual(["/sessions/5/photos", "/sessions/5/photos", "/climbs/1/photos"]);
+    expect(calls.map(([url]) => url)).toEqual([
+      "/sessions/5/photos",
+      "/sessions/5/photos",
+      "/climbs/1/photos",
+      "/climbs/1/sessions/5/high-point/photos",
+      "/climbs/1/beta-map/nodes/a/photos",
+      "/climbs/1/beta-map/nodes/a/photos?sessionId=5",
+    ]);
     expect(calls[0][2]).toEqual({ headers: { "Content-Type": "multipart/form-data" }, timeout: PHOTO_UPLOAD_TIMEOUT_MS });
     const forms = calls.map(([, form]) => form as FormData);
-    expect(forms.map((form) => form.get("uploadId"))).toEqual(["id-1", "id-2", "id-3"]);
-    expect(forms.map((form) => form.get("sessionClimbId"))).toEqual(["10", null, null]);
+    expect(forms.map((form) => form.get("uploadId"))).toEqual(["id-1", "id-2", "id-3", "id-4", "id-5", "id-6"]);
+    expect(forms.map((form) => form.get("sessionClimbId"))).toEqual(["10", null, null, null, null, null]);
     expect(forms[0].get("file")).toBeInstanceOf(File);
   });
 

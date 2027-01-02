@@ -76,6 +76,28 @@ export function useIsUploading(key: string): boolean {
   return useUploadState(getQueue(key)).progress !== null;
 }
 
+// Waits for all the uploads to these places. Returns whether any photos were added that the page
+// may not be showing.
+export async function settleUploads(keys: string[]): Promise<boolean> {
+  const active = keys.map(getQueue).filter(({ state, undelivered }) => state.progress || undelivered.length > 0);
+  await Promise.all(
+    active.map(
+      (queue) =>
+        new Promise<void>((resolve) => {
+          const check = () => {
+            if (queue.state.progress === null) {
+              queue.notify.delete(check);
+              resolve();
+            }
+          };
+          queue.notify.add(check);
+          check();
+        }),
+    ),
+  );
+  return active.length > 0;
+}
+
 // Uploads photos one at a time. The key names the place they go; no two on a page may share one.
 // onAdded may be given a photo that the page has already loaded.
 export function usePhotoUploads<T>(

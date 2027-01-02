@@ -9,7 +9,7 @@ import * as photoService from "../services/photoService";
 import * as sessionService from "../services/sessionService";
 import { getDraft, setDraft } from "../services/draftStorage";
 import { testAccount } from "../test/account";
-import { testBetaMap } from "../test/betaMap";
+import { testBetaMap, testHighPoint } from "../test/betaMap";
 import { testClimb } from "../test/climb";
 import { pickPhotos, testPhoto } from "../test/photo";
 import { testSession, testSessionClimb } from "../test/session";
@@ -37,17 +37,27 @@ const DETAILS: SaveSessionRequest = {
   friction: null,
 };
 
-async function renderLoaded(session: Session = testSession()) {
+function renderAt(url: string, session: Session) {
   vi.mocked(sessionService.getSession).mockResolvedValue(session);
   render(
-    <MemoryRouter initialEntries={["/sessions/5"]}>
+    <MemoryRouter initialEntries={[url]}>
       <Routes>
         <Route path="/sessions" element={<p>All sessions list</p>} />
         <Route path="/sessions/:id" element={<SessionPage />} />
       </Routes>
     </MemoryRouter>,
   );
+}
+
+async function renderLoaded(session: Session = testSession()) {
+  renderAt("/sessions/5", session);
   await screen.findByLabelText("Session title");
+}
+
+// Opened from a climb's own page.
+async function renderReadOnly(session: Session = testSession(), from = "/projects/1") {
+  renderAt(`/sessions/5?from=${from}`, session);
+  await screen.findByRole("heading", { name: "Evening at the crag" });
 }
 
 const section = (name: string) => within(screen.getByRole("region", { name }));
@@ -84,14 +94,78 @@ describe("SessionPage", () => {
     expect(screen.getByRole("link", { name: "All sessions" })).toHaveAttribute("href", "/sessions");
   });
 
-  it("previews each climb's beta map as it is in this session, with a link to it", async () => {
-    vi.mocked(betaMapService.getBetaMap).mockResolvedValue(testBetaMap());
+  it.each([
+    ["the session's map", testBetaMap(), "Beta map of The Slab"],
+    ["a map that has no nodes yet", testBetaMap({ nodes: [] }), "Create beta map of The Slab"],
+  ])("links to %s, to edit it", async (_which, map, name) => {
+    vi.mocked(betaMapService.getBetaMap).mockResolvedValue(map);
     await renderLoaded();
+    await section("The Slab").findByRole("link", { name: /^Add highpoint/ }); // it has loaded
 
-    const link = section("The Slab").getByRole("link", { name: "Beta map of The Slab" });
-    expect(link).toHaveAttribute("href", "/climbs/1/beta-map?session=5");
-    await waitFor(() => expect(link.querySelector("img")).toHaveAttribute("src", expect.stringContaining("1-thumb")));
+    expect(section("The Slab").getByRole("link", { name })).toHaveAttribute("href", "/climbs/1/beta-map?session=5");
     expect(betaMapService.getBetaMap).toHaveBeenCalledWith(1, 5);
+  });
+
+  it("can only be read when opened from a climb's own page", async () => {
+    vi.mocked(betaMapService.getBetaMap).mockResolvedValue(testBetaMap());
+    await renderReadOnly(
+      testSession({
+        rating: 4,
+        durationMinutes: 90,
+        temperature: "cold",
+        climbs: [testSessionClimb({ attempts: 3, sent: true })],
+      }),
+    );
+
+    expect(screen.getByText(/1h 30m/)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Rated 4 out of 5" })).toBeInTheDocument();
+    expect(screen.getByText("Cold")).toBeInTheDocument();
+    expect(section("General notes").getByText("Felt strong")).toBeInTheDocument();
+    const climb = section("The Slab");
+    expect(climb.getByText("Heel hook")).toBeInTheDocument();
+    expect(climb.getByText("3 attempts")).toBeInTheDocument();
+    expect(climb.getByText("Sent")).toBeInTheDocument();
+    for (const role of ["button", "textbox", "combobox", "radio", "switch"]) {
+      expect(screen.queryByRole(role)).not.toBeInTheDocument();
+    }
+  });
+
+  it.each([
+    ["/projects/1", "/projects/1"],
+    ["/logbook/1", "/logbook/1"],
+    ["https://example.com", "/projects"], // not one of the app's climb pages
+  ])("goes back to the climb's page it was opened from: %s", async (from, href) => {
+    await renderReadOnly(testSession({ climbs: [] }), from);
+
+    expect(screen.getByRole("link", { name: "Back to the climb" })).toHaveAttribute("href", href);
+    expect(screen.queryByRole("link", { name: "All sessions" })).not.toBeInTheDocument();
+  });
+
+  it("has no link to a map when looking back at a session from before there was one", async () => {
+    vi.mocked(betaMapService.getBetaMap).mockResolvedValue(testBetaMap({ nodes: [] }));
+    await renderReadOnly();
+
+    await waitFor(() => expect(section("The Slab").queryByRole("link")).not.toBeInTheDocument());
+  });
+
+  it("only lets the map and highpoint be viewed when opened from the project", async () => {
+    vi.mocked(betaMapService.getBetaMap).mockImplementation(async (climbId) =>
+      testBetaMap({ highPoint: climbId === 1 ? testHighPoint({ note: "Last move" }) : null }),
+    );
+    const other = testClimb({ id: 2, name: "The Roof" });
+    await renderReadOnly(testSession({ climbs: [testSessionClimb(), testSessionClimb({ id: 20, climb: other })] }));
+
+    const climb = section("The Slab");
+    expect(await climb.findByRole("link", { name: "View beta map of The Slab" })).toHaveAttribute(
+      "href",
+      "/climbs/1/beta-map?session=5&view=readonly",
+    );
+    expect(climb.getByRole("link", { name: "Highpoint of The Slab" })).toHaveAttribute(
+      "href",
+      "/climbs/1/beta-map?session=5&view=readonly&panel=highpoint",
+    );
+    await section("The Roof").findByRole("link", { name: "View beta map of The Roof" });
+    expect(section("The Roof").queryByRole("link", { name: /highpoint/i })).not.toBeInTheDocument();
   });
 
   it("saves the title and a note as they're edited", async () => {
@@ -307,30 +381,45 @@ describe("SessionPage", () => {
 
     fireEvent.click(climb.getByRole("switch", { name: "Sent" }));
     expect(await climb.findByText("Completed project")).toBeInTheDocument();
-    expect(sessionService.updateSessionClimb).toHaveBeenCalledWith(10, { attempts: 1, sent: true, highPoint: null });
+    expect(sessionService.updateSessionClimb).toHaveBeenCalledWith(10, { attempts: 1, sent: true });
 
     fireEvent.click(climb.getByRole("button", { name: "Reopen project" }));
     expect(await climb.findByText("Project")).toBeInTheDocument();
     expect(climbService.updateProjectStatus).toHaveBeenCalledWith(1, "active");
   });
 
-  it("shows a high point only for projects, and keeps one a non-project already has", async () => {
+  it("shows a project's highpoint on its card, with a link to edit it on the map", async () => {
+    vi.mocked(betaMapService.getBetaMap).mockResolvedValue(
+      testBetaMap({ highPoint: testHighPoint({ nodeId: "c", note: "Last move", photos: [testPhoto({ id: 9 })] }) }),
+    );
+    await renderLoaded();
+    const climb = section("The Slab");
+
+    expect(await climb.findByText("Move 3")).toBeInTheDocument();
+    expect(climb.getByText("Last move")).toBeInTheDocument();
+    expect(climb.getByRole("img", { name: "Highpoint" })).toHaveAttribute("src", expect.stringContaining("9-thumb"));
+    expect(climb.getByRole("link", { name: "Highpoint of The Slab" })).toHaveAttribute(
+      "href",
+      "/climbs/1/beta-map?session=5&panel=highpoint",
+    );
+  });
+
+  it("offers to add a highpoint when there is none", async () => {
+    vi.mocked(betaMapService.getBetaMap).mockResolvedValue(testBetaMap());
+    await renderLoaded();
+
+    expect(await section("The Slab").findByRole("link", { name: "Add highpoint of The Slab" })).toHaveAttribute(
+      "href",
+      "/climbs/1/beta-map?session=5&panel=highpoint",
+    );
+  });
+
+  it("shows no beta map or highpoint for a climb that isn't a project", async () => {
     const climb = testClimb({ id: 2, name: "Warm-up", isProject: false, projectStatus: null });
-    await renderLoaded(
-      testSession({ climbs: [testSessionClimb(), testSessionClimb({ id: 20, climb, highPoint: "Last move" })] }),
-    );
+    await renderLoaded(testSession({ climbs: [testSessionClimb({ id: 20, climb })] }));
 
-    expect(section("The Slab").getByLabelText("High point")).toBeInTheDocument();
-    expect(section("Warm-up").queryByLabelText("High point")).not.toBeInTheDocument();
-
-    fireEvent.click(section("Warm-up").getByRole("switch", { name: "Sent" }));
-    await waitFor(() =>
-      expect(sessionService.updateSessionClimb).toHaveBeenCalledWith(20, {
-        attempts: 1,
-        sent: true,
-        highPoint: "Last move",
-      }),
-    );
+    expect(section("Warm-up").queryByRole("link")).not.toBeInTheDocument();
+    expect(betaMapService.getBetaMap).not.toHaveBeenCalled();
   });
 
   it("logs a new non-project climb from the popup and sends it", async () => {

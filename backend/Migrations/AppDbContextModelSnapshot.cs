@@ -66,6 +66,24 @@ namespace Ascend.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Ascend.Api.Models.BetaMapNodePhoto", b =>
+                {
+                    b.Property<int>("VersionId")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("NodeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("MediaId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("VersionId", "NodeId", "MediaId");
+
+                    b.HasIndex("MediaId");
+
+                    b.ToTable("BetaMapNodePhotos");
+                });
+
             modelBuilder.Entity("Ascend.Api.Models.BetaMapVersion", b =>
                 {
                     b.Property<int>("Id")
@@ -209,6 +227,55 @@ namespace Ascend.Api.Migrations
                     b.HasIndex("UserId", "IsProject");
 
                     b.ToTable("Climbs");
+                });
+
+            modelBuilder.Entity("Ascend.Api.Models.HighPoint", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid?>("NodeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SessionClimbId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TextRevision")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SessionClimbId")
+                        .IsUnique();
+
+                    b.ToTable("HighPoints");
+                });
+
+            modelBuilder.Entity("Ascend.Api.Models.HighPointPhoto", b =>
+                {
+                    b.Property<int>("HighPointId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MediaId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("HighPointId", "MediaId");
+
+                    b.HasIndex("MediaId");
+
+                    b.ToTable("HighPointPhotos");
                 });
 
             modelBuilder.Entity("Ascend.Api.Models.Location", b =>
@@ -357,10 +424,6 @@ namespace Ascend.Api.Migrations
 
                     b.Property<int>("ClimbId")
                         .HasColumnType("integer");
-
-                    b.Property<string>("HighPoint")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
 
                     b.Property<int>("Position")
                         .HasColumnType("integer");
@@ -602,6 +665,23 @@ namespace Ascend.Api.Migrations
                     b.Navigation("Media");
                 });
 
+            modelBuilder.Entity("Ascend.Api.Models.BetaMapNodePhoto", b =>
+                {
+                    b.HasOne("Ascend.Api.Models.Media", "Media")
+                        .WithMany()
+                        .HasForeignKey("MediaId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Ascend.Api.Models.BetaMapNode", null)
+                        .WithMany("Photos")
+                        .HasForeignKey("VersionId", "NodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Media");
+                });
+
             modelBuilder.Entity("Ascend.Api.Models.BetaMapVersion", b =>
                 {
                     b.HasOne("Ascend.Api.Models.Climb", null)
@@ -655,6 +735,34 @@ namespace Ascend.Api.Migrations
                         .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Location");
+                });
+
+            modelBuilder.Entity("Ascend.Api.Models.HighPoint", b =>
+                {
+                    b.HasOne("Ascend.Api.Models.SessionClimb", "SessionClimb")
+                        .WithOne()
+                        .HasForeignKey("Ascend.Api.Models.HighPoint", "SessionClimbId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SessionClimb");
+                });
+
+            modelBuilder.Entity("Ascend.Api.Models.HighPointPhoto", b =>
+                {
+                    b.HasOne("Ascend.Api.Models.HighPoint", null)
+                        .WithMany("Photos")
+                        .HasForeignKey("HighPointId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Ascend.Api.Models.Media", "Media")
+                        .WithMany()
+                        .HasForeignKey("MediaId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Media");
                 });
 
             modelBuilder.Entity("Ascend.Api.Models.Location", b =>
@@ -853,9 +961,19 @@ namespace Ascend.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Ascend.Api.Models.BetaMapNode", b =>
+                {
+                    b.Navigation("Photos");
+                });
+
             modelBuilder.Entity("Ascend.Api.Models.BetaMapVersion", b =>
                 {
                     b.Navigation("Nodes");
+                });
+
+            modelBuilder.Entity("Ascend.Api.Models.HighPoint", b =>
+                {
+                    b.Navigation("Photos");
                 });
 
             modelBuilder.Entity("Ascend.Api.Models.Session", b =>

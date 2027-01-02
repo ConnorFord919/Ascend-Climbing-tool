@@ -15,6 +15,9 @@ public class ClimbTimelineResponse
     // Those in Photos that the beta map uses, in any version.
     public IReadOnlyList<int> BetaMapPhotoIds { get; set; } = [];
 
+    // Whether its current beta map has any nodes. It is hidden unless the climb is a project.
+    public bool HasBetaMap { get; set; }
+
     // Every session the climb was worked in, oldest first.
     public IReadOnlyList<ClimbTimelineEntryResponse> Entries { get; set; } = [];
 }

@@ -1,4 +1,6 @@
 using Ascend.Api.Dtos.BetaMaps;
+using Ascend.Api.Dtos.Photos;
+using Ascend.Api.Models;
 using Ascend.Api.Services;
 
 namespace Ascend.Api.Tests.Fakes;
@@ -16,10 +18,21 @@ public class ThrowingBetaMapService : IBetaMapService
 
     public Task<BetaMapResponse> GetBetaMapAsync(int userId, int climbId, int? sessionId) => throw _exception;
 
-    public Task<BetaMapResponse> SaveBetaMapAsync(int userId, int climbId, SaveBetaMapRequest request) => throw _exception;
+    public Task<BetaMapResponse> SaveBetaMapAsync(
+        int userId, int climbId, int? sessionId, SaveBetaMapRequest request) => throw _exception;
 
     public Task<BetaMapResponse> SaveNodeTextAsync(
-        int userId, int climbId, Guid nodeId, SaveBetaMapNodeTextRequest request) => throw _exception;
+        int userId, int climbId, int? sessionId, Guid nodeId, SaveBetaMapNodeTextRequest request) => throw _exception;
+
+    public Task<BetaMapResponse> AddNodePhotoAsync(
+        int userId, int climbId, int? sessionId, Guid nodeId, UploadPhotoRequest request) => throw _exception;
+
+    public Task<BetaMapResponse> DeleteNodePhotoAsync(
+        int userId, int climbId, int? sessionId, Guid nodeId, int photoId) => throw _exception;
+
+    public Task<IReadOnlyList<BetaMapNode>> GetNodesShownInAsync(int climbId, Session session) => throw _exception;
+
+    public Task<BetaMapPresence> FindMapsAsync(int climbId) => throw _exception;
 
     public Task ReleaseVersionsAsync(IReadOnlyCollection<int> sessionClimbIds) => throw _exception;
 }

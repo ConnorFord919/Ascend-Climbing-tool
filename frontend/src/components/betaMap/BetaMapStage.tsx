@@ -4,10 +4,11 @@ import type { NodePlace } from "../../types/betaMap";
 import type { Photo } from "../../types/photo";
 import { clampToPhoto, isOnPhoto, moveNode, toPhoto, toScreen, type Point } from "../../utils/betaMap";
 import { mediaUrl } from "../../utils/mediaUrl";
+import { MinusIcon, PlusIcon } from "../icons";
 import BetaMapDrawing from "./BetaMapDrawing";
 
 const zoomButtonClass =
-  "size-11 cursor-pointer rounded border border-charcoal-brown-300 bg-white text-xl font-semibold shadow-sm hover:bg-charcoal-brown-50 focus-visible:ring-2 focus-visible:ring-periwinkle-500 focus-visible:outline-none disabled:cursor-default disabled:opacity-50";
+  "flex size-11 cursor-pointer items-center justify-center rounded-full bg-amethyst-800/70 text-white shadow-md backdrop-blur-sm transition-colors enabled:hover:bg-amethyst-600 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none disabled:cursor-default disabled:opacity-50";
 
 interface BetaMapStageProps {
   photo: Photo;
@@ -15,6 +16,7 @@ interface BetaMapStageProps {
   nodes: NodePlace[];
   nameOf: (index: number) => string;
   selectedId: string | null;
+  highPointId: string | null;
   onSelect: (id: string) => void;
   // While editing. Without it, nodes can only be selected.
   editing?: {
@@ -26,7 +28,16 @@ interface BetaMapStageProps {
 
 // One photo with the map drawn over it, which can be zoomed and panned. The drawing isn't
 // scaled along with the photo, so nodes stay the same size. Give it the photo as its key.
-function BetaMapStage({ photo, photoName, nodes, nameOf, selectedId, onSelect, editing }: BetaMapStageProps) {
+function BetaMapStage({
+  photo,
+  photoName,
+  nodes,
+  nameOf,
+  selectedId,
+  highPointId,
+  onSelect,
+  editing,
+}: BetaMapStageProps) {
   // The node being dragged: where it started, in a ref because it can be let go before the
   // next render, and where it is now.
   const dragStart = useRef<NodePlace | null>(null);
@@ -119,6 +130,7 @@ function BetaMapStage({ photo, photoName, nodes, nameOf, selectedId, onSelect, e
             photoId={photo.id}
             place={(point) => toScreen(point, view, fitted)}
             selectedId={selectedId}
+            highPointId={highPointId}
             nameOf={nameOf}
             onSelect={onSelect}
           />
@@ -137,7 +149,7 @@ function BetaMapStage({ photo, photoName, nodes, nameOf, selectedId, onSelect, e
           onClick={() => zoomBy(1.5)}
           className={zoomButtonClass}
         >
-          +
+          <PlusIcon />
         </button>
         <button
           type="button"
@@ -146,7 +158,7 @@ function BetaMapStage({ photo, photoName, nodes, nameOf, selectedId, onSelect, e
           onClick={() => zoomBy(1 / 1.5)}
           className={zoomButtonClass}
         >
-          −
+          <MinusIcon />
         </button>
       </div>
     </div>

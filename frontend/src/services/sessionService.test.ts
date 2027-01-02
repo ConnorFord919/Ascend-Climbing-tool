@@ -28,7 +28,7 @@ describe("sessionService", () => {
       humidity: "dry",
       friction: null,
     };
-    const result = { attempts: 1, sent: true, highPoint: null };
+    const result = { attempts: 1, sent: true };
     const note = { sessionClimbId: null, text: "x" };
 
     await sessionService.getSessions();

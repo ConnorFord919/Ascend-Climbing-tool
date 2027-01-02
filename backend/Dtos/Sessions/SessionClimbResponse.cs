@@ -12,7 +12,5 @@ public class SessionClimbResponse
 
     public bool Sent { get; set; }
 
-    public string? HighPoint { get; set; }
-
     public IReadOnlyList<BlockResponse> Blocks { get; set; } = [];
 }

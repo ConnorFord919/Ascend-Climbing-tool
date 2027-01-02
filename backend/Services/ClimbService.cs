@@ -13,12 +13,14 @@ public class ClimbService : IClimbService
     private readonly AppDbContext _db;
     private readonly IMediaService _media;
     private readonly IMediaStorage _storage;
+    private readonly IBetaMapService _betaMaps;
 
-    public ClimbService(AppDbContext db, IMediaService media, IMediaStorage storage)
+    public ClimbService(AppDbContext db, IMediaService media, IMediaStorage storage, IBetaMapService betaMaps)
     {
         _db = db;
         _media = media;
         _storage = storage;
+        _betaMaps = betaMaps;
     }
 
     public async Task<IReadOnlyList<ClimbResponse>> GetClimbsAsync(int userId, bool? isProject, bool? isSent)
@@ -91,6 +93,8 @@ public class ClimbService : IClimbService
             .OrderBy(sc => sc.Session.Date)
             .ThenBy(sc => sc.SessionId)
             .ToListAsync();
+        var highPoints = climb.IsProject ? await GetHighPointsAsync(climbId, entries) : [];
+        var maps = await _betaMaps.FindMapsAsync(climbId);
 
         return new ClimbTimelineResponse
         {
@@ -98,7 +102,11 @@ public class ClimbService : IClimbService
             Flashed = IsFlashed(entries),
             Photos = photos.Select(m => m.ToResponse(_storage)).ToList(),
             BetaMapPhotoIds = betaMapPhotoIds,
-            Entries = entries.Select(ToTimelineEntry).ToList(),
+            HasBetaMap = maps.HasCurrent,
+            Entries = entries
+                .Select(sc => ToTimelineEntry(
+                    sc, highPoints.GetValueOrDefault(sc.Id), maps.SessionClimbIds.Contains(sc.Id)))
+                .ToList(),
         };
     }
 
@@ -214,7 +222,10 @@ public class ClimbService : IClimbService
                 return media.ToResponse(_storage); // a retry of an upload that had worked
             }
 
-            if (media.ClimbId is not null || await _db.Blocks.AnyAsync(b => b.MediaId == media.Id))
+            if (media.ClimbId is not null
+                || await _db.Blocks.AnyAsync(b => b.MediaId == media.Id)
+                || await _db.BetaMapNodePhotos.AnyAsync(p => p.MediaId == media.Id)
+                || await _db.HighPointPhotos.AnyAsync(p => p.MediaId == media.Id))
             {
                 throw new UploadIdReusedException();
             }
@@ -273,7 +284,46 @@ public class ClimbService : IClimbService
         return false;
     }
 
-    private ClimbTimelineEntryResponse ToTimelineEntry(SessionClimb sessionClimb) => new()
+    // By SessionClimb id, for the sessions that set or changed the highpoint.
+    private async Task<Dictionary<int, ClimbTimelineHighPointResponse>> GetHighPointsAsync(
+        int climbId, IReadOnlyList<SessionClimb> entries)
+    {
+        var highPoints = await _db.HighPoints
+            .AsNoTracking()
+            .Include(h => h.Photos).ThenInclude(p => p.Media)
+            .Where(h => h.SessionClimb.ClimbId == climbId)
+            .ToListAsync();
+        var responses = new Dictionary<int, ClimbTimelineHighPointResponse>();
+        foreach (var highPoint in highPoints)
+        {
+            BetaMapNode? node = null;
+            var nodeIndex = -1;
+            if (highPoint.NodeId is not null
+                && entries.FirstOrDefault(sc => sc.Id == highPoint.SessionClimbId) is { } entry)
+            {
+                var nodes = await _betaMaps.GetNodesShownInAsync(climbId, entry.Session);
+                nodeIndex = nodes.ToList().FindIndex(n => n.NodeId == highPoint.NodeId);
+                node = nodes.ElementAtOrDefault(nodeIndex);
+            }
+
+            // Everything in it may have been removed again.
+            if (node is not null || highPoint.Note.Trim() != string.Empty || highPoint.Photos.Count > 0)
+            {
+                responses[highPoint.SessionClimbId] = new ClimbTimelineHighPointResponse
+                {
+                    NodeNumber = node is null ? null : nodeIndex + 1,
+                    NodeTitle = node?.Title,
+                    Note = highPoint.Note,
+                    Photos = highPoint.Photos.ToResponses(_storage),
+                };
+            }
+        }
+
+        return responses;
+    }
+
+    private ClimbTimelineEntryResponse ToTimelineEntry(
+        SessionClimb sessionClimb, ClimbTimelineHighPointResponse? highPoint, bool hasBetaMap) => new()
     {
         SessionId = sessionClimb.SessionId,
         Date = sessionClimb.Session.Date,
@@ -281,7 +331,8 @@ public class ClimbService : IClimbService
         SessionLocationName = sessionClimb.Session.Location?.Name,
         Attempts = sessionClimb.Attempts,
         Sent = sessionClimb.Sent,
-        HighPoint = sessionClimb.HighPoint,
+        HighPoint = highPoint,
+        HasBetaMap = hasBetaMap,
         Blocks = sessionClimb.Blocks.ToResponses(_storage),
     };
 }

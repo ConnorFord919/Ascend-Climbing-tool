@@ -4,7 +4,9 @@ import { waitForSaves } from "../../hooks/useAutosave";
 import * as climbService from "../../services/climbService";
 import type { Climb } from "../../types/climb";
 import type { ClimbTimeline } from "../../types/session";
+import { betaMapUrl } from "../../utils/betaMap";
 import { formatDate } from "../../utils/dates";
+import BetaMapLink from "../betaMap/BetaMapLink";
 import ClimbPhotos from "./ClimbPhotos";
 import FlashBadge from "./FlashBadge";
 import ProjectBadge from "./ProjectBadge";
@@ -108,7 +110,7 @@ function Timeline({ timeline, showSendDate, canEdit, onClimbChanged }: TimelineP
     }
   }
 
-  const { climb, flashed, photos, betaMapPhotoIds, entries } = timeline;
+  const { climb, flashed, photos, betaMapPhotoIds, hasBetaMap, entries } = timeline;
   // Entries are oldest first, so this is the first send; later ones are repeats.
   const firstSend = entries.find((entry) => entry.sent);
   const attempts = entries.reduce((total, entry) => total + entry.attempts, 0);
@@ -141,6 +143,17 @@ function Timeline({ timeline, showSendDate, canEdit, onClimbChanged }: TimelineP
           {climb.locationName && ` · ${climb.locationName}`}
         </p>
         {entries.length > 0 && <p className="mt-2 font-medium">{totals}</p>}
+        {/* Once it is in a session, its map is edited there, and only looked at here. */}
+        {canEdit && climb.isProject && (hasBetaMap || entries.length === 0) && (
+          <div className="mt-4">
+            <BetaMapLink
+              kind={entries.length > 0 ? "view" : hasBetaMap ? "open" : "create"}
+              climbName={climb.name}
+              to={betaMapUrl(climb.id)}
+              backTo={`/projects/${climb.id}`}
+            />
+          </div>
+        )}
         {error && (
           <p role="alert" className="mt-3 rounded bg-red-100 px-3 py-2 text-red-700">
             {error}
@@ -156,15 +169,6 @@ function Timeline({ timeline, showSendDate, canEdit, onClimbChanged }: TimelineP
         canEdit={canEdit}
       />
 
-      {canEdit && (
-        <Link
-          to={`/climbs/${climb.id}/beta-map`}
-          className="mb-8 inline-block rounded border border-charcoal-brown-300 px-4 py-2 font-semibold text-periwinkle-600 hover:bg-charcoal-brown-50"
-        >
-          Beta map
-        </Link>
-      )}
-
       {entries.length === 0 ? (
         <p className="text-charcoal-brown-600">
           No sessions yet. Add this climb to a{" "}
@@ -176,7 +180,7 @@ function Timeline({ timeline, showSendDate, canEdit, onClimbChanged }: TimelineP
       ) : (
         <ol aria-label="Sessions" className="flex flex-col gap-6">
           {entries.map((entry) => (
-            <TimelineEntry key={entry.sessionId} entry={entry} />
+            <TimelineEntry key={entry.sessionId} climb={climb} entry={entry} />
           ))}
         </ol>
       )}

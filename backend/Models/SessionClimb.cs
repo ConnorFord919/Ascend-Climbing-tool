@@ -21,7 +21,5 @@ public class SessionClimb
 
     public bool Sent { get; set; }
 
-    public string? HighPoint { get; set; }
-
     public List<Block> Blocks { get; set; } = [];
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CLIMB_PHOTO_RULES } from "../../config";
+import { PHOTO_LIMITS } from "../../config";
 import { climbUploadsKey } from "../../hooks/usePhotoUploads";
 import * as photoService from "../../services/photoService";
 import type { Photo } from "../../types/photo";
@@ -73,7 +73,7 @@ function ClimbPhotos({ climbId, initial, betaMapPhotoIds, canEdit }: ClimbPhotos
             uploadsKey={climbUploadsKey(climbId)}
             upload={(photo, uploadId) => photoService.addClimbPhoto(climbId, photo, uploadId)}
             onAdded={show}
-            room={Math.max(CLIMB_PHOTO_RULES.maxPhotos - photos.length, 0)}
+            room={Math.max(PHOTO_LIMITS.climb - photos.length, 0)}
             className="rounded border border-dashed border-charcoal-brown-300 px-3 py-1 text-sm text-charcoal-brown-600"
           />
         </div>

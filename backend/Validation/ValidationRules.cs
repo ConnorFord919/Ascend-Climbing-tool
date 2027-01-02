@@ -37,15 +37,19 @@ public static class ValidationRules
     public const int SessionDurationMinMinutes = 1;
     public const int SessionDurationMaxMinutes = 24 * 60;
     public const int SessionClimbMaxAttempts = 999;
-    public const int HighPointMaxLength = 200;
+    public const int HighPointNoteMaxLength = 2_000;
     public const int BlockTextMaxLength = 10_000;
 
     public const int BetaMapMaxNodes = 50;
     public const int BetaMapNodeTitleMaxLength = 100;
     public const int BetaMapNodeNotesMaxLength = 2_000;
 
-    // Photos of the climb itself. Climbs from before this limit may have more.
+    // How many photos fit in each place. To change one, change it here and in PHOTO_LIMITS in
+    // frontend/src/config.ts; nothing else depends on the number. Lowering one leaves the photos
+    // already there. Session notes have no limit.
     public const int ClimbMaxPhotos = 2;
+    public const int BetaMapNodeMaxPhotos = 1;
+    public const int HighPointMaxPhotos = 1;
 
     // What reaches the API. The browser shrinks photos first, so these are generous.
     public const int PhotoUploadMaxBytes = 5 * 1024 * 1024;

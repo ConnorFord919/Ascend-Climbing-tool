@@ -36,6 +36,12 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole<int>, int>
 
     public DbSet<BetaMapNode> BetaMapNodes => Set<BetaMapNode>();
 
+    public DbSet<BetaMapNodePhoto> BetaMapNodePhotos => Set<BetaMapNodePhoto>();
+
+    public DbSet<HighPoint> HighPoints => Set<HighPoint>();
+
+    public DbSet<HighPointPhoto> HighPointPhotos => Set<HighPointPhoto>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Identity's tables, with their standard names (AspNetUsers and so on).
@@ -141,8 +147,6 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole<int>, int>
 
         modelBuilder.Entity<SessionClimb>(sessionClimb =>
         {
-            sessionClimb.Property(sc => sc.HighPoint).HasMaxLength(ValidationRules.HighPointMaxLength);
-
             // A climb with session history can't be deleted on its own. NoAction rather than
             // Restrict, which would also stop a user being deleted along with everything they
             // own. The InitialPostgres migration makes this key wait until the end of the
@@ -219,6 +223,39 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole<int>, int>
             node.HasOne(n => n.Media).WithMany().HasForeignKey(n => n.MediaId).OnDelete(DeleteBehavior.NoAction);
             node.ToTable(table => table.HasCheckConstraint(
                 "CK_BetaMapNodes_Place", "\"X\" BETWEEN 0 AND 1 AND \"Y\" BETWEEN 0 AND 1"));
+            node.HasMany(n => n.Photos).WithOne().HasForeignKey(p => new { p.VersionId, p.NodeId })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<BetaMapNodePhoto>(photo =>
+        {
+            photo.HasKey(p => new { p.VersionId, p.NodeId, p.MediaId });
+
+            // NoAction: a photo can't be deleted while any version of a map needs it.
+            photo.HasOne(p => p.Media).WithMany().HasForeignKey(p => p.MediaId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<HighPoint>(highPoint =>
+        {
+            highPoint.Property(h => h.Note).HasMaxLength(ValidationRules.HighPointNoteMaxLength);
+
+            // HighPointService.ReleaseAsync first hands it on if a later session needs it.
+            highPoint.HasOne(h => h.SessionClimb).WithOne().HasForeignKey<HighPoint>(h => h.SessionClimbId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            highPoint.HasMany(h => h.Photos).WithOne().HasForeignKey(p => p.HighPointId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Two changes based on the same highpoint can't both be saved.
+            highPoint.Property(h => h.Revision).IsConcurrencyToken();
+        });
+
+        modelBuilder.Entity<HighPointPhoto>(photo =>
+        {
+            photo.HasKey(p => new { p.HighPointId, p.MediaId });
+
+            // NoAction: a photo can't be deleted while any session's highpoint has it.
+            photo.HasOne(p => p.Media).WithMany().HasForeignKey(p => p.MediaId).OnDelete(DeleteBehavior.NoAction);
         });
     }
 }

@@ -52,7 +52,10 @@ public class MediaService : IMediaService
                 && m.ClimbId == null
                 && !_db.Blocks.Any(b => b.MediaId == m.Id)
                 // Any version of a beta map, not just the current one.
-                && !_db.BetaMapNodes.Any(n => n.MediaId == m.Id));
+                && !_db.BetaMapNodes.Any(n => n.MediaId == m.Id)
+                && !_db.BetaMapNodePhotos.Any(p => p.MediaId == m.Id)
+                // The highpoint of any session.
+                && !_db.HighPointPhotos.Any(p => p.MediaId == m.Id));
 
         foreach (var media in await unusedMedia.OrderBy(m => m.Id).ToListAsync(cancellationToken))
         {

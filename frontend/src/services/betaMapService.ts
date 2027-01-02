@@ -4,39 +4,66 @@ import type { BetaMap, SaveBetaMapRequest, SaveNodeTextRequest } from "../types/
 
 // All of these rely on the login cookie, which apiClient sends.
 // A save that fails with status 409 means the map was changed elsewhere.
+// Each takes the session whose map it is; null is the current map.
 
-// The current map, or the one a session had.
+const inSession = (sessionId: number | null) => ({ params: sessionId === null ? {} : { sessionId } });
+
 export async function getBetaMap(climbId: number, sessionId: number | null): Promise<BetaMap> {
   try {
-    const { data } = await apiClient.get<BetaMap>(`/climbs/${climbId}/beta-map`, {
-      params: sessionId === null ? {} : { sessionId },
-    });
+    const { data } = await apiClient.get<BetaMap>(`/climbs/${climbId}/beta-map`, inSession(sessionId));
     return data;
   } catch (error) {
     throw toError(error, "Could not load the beta map.");
   }
 }
 
-// Replaces the nodes and their places. Returns the current map.
-export async function saveBetaMap(climbId: number, request: SaveBetaMapRequest): Promise<BetaMap> {
+// Replaces the nodes and their places. Returns the saved map.
+export async function saveBetaMap(
+  climbId: number,
+  sessionId: number | null,
+  request: SaveBetaMapRequest,
+): Promise<BetaMap> {
   try {
-    const { data } = await apiClient.put<BetaMap>(`/climbs/${climbId}/beta-map`, request);
+    const { data } = await apiClient.put<BetaMap>(`/climbs/${climbId}/beta-map`, request, inSession(sessionId));
     return data;
   } catch (error) {
     throw toError(error, "Could not save the beta map.");
   }
 }
 
-// Returns the current map.
+// Returns the saved map.
 export async function saveNodeText(
   climbId: number,
+  sessionId: number | null,
   nodeId: string,
   request: SaveNodeTextRequest,
 ): Promise<BetaMap> {
   try {
-    const { data } = await apiClient.put<BetaMap>(`/climbs/${climbId}/beta-map/nodes/${nodeId}`, request);
+    const { data } = await apiClient.put<BetaMap>(
+      `/climbs/${climbId}/beta-map/nodes/${nodeId}`,
+      request,
+      inSession(sessionId),
+    );
     return data;
   } catch (error) {
     throw toError(error, "Could not save the node.");
+  }
+}
+
+// Photos are added with photoService. Returns the saved map.
+export async function deleteNodePhoto(
+  climbId: number,
+  sessionId: number | null,
+  nodeId: string,
+  photoId: number,
+): Promise<BetaMap> {
+  try {
+    const { data } = await apiClient.delete<BetaMap>(
+      `/climbs/${climbId}/beta-map/nodes/${nodeId}/photos/${photoId}`,
+      inSession(sessionId),
+    );
+    return data;
+  } catch (error) {
+    throw toError(error, "Could not delete the photo.");
   }
 }

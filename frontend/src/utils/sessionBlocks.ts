@@ -28,3 +28,7 @@ export function putBlock(session: Session, saved: Block): Session {
       : [...blocks, saved];
   });
 }
+
+// Every climb in a session starts with an empty note, so skip those never written in.
+export const writtenNotes = (blocks: Block[]): Block[] =>
+  blocks.filter((block) => block.type === "photo" || block.text.trim() !== "");

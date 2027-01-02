@@ -17,11 +17,15 @@ public class TestMedia
         new(db, Processor, Storage, NullLogger<MediaService>.Instance);
 
     public SessionService CreateSessionService(AppDbContext db) =>
+        new(db, CreateMediaService(db), Storage, CreateBetaMapService(db), CreateHighPointService(db));
+
+    public BetaMapService CreateBetaMapService(AppDbContext db) => new(db, CreateMediaService(db), Storage);
+
+    public HighPointService CreateHighPointService(AppDbContext db) =>
         new(db, CreateMediaService(db), Storage, CreateBetaMapService(db));
 
-    public BetaMapService CreateBetaMapService(AppDbContext db) => new(db, Storage);
-
-    public ClimbService CreateClimbService(AppDbContext db) => new(db, CreateMediaService(db), Storage);
+    public ClimbService CreateClimbService(AppDbContext db) =>
+        new(db, CreateMediaService(db), Storage, CreateBetaMapService(db));
 
     public static IFormFile File(int length = 3) =>
         new FormFile(new MemoryStream(new byte[length]), 0, length, "file", "../../evil.jpg");

@@ -25,6 +25,9 @@ public class BetaMapNode
 
     public string Notes { get; set; } = string.Empty;
 
+    // Part of its notes, unlike the photo it is on.
+    public List<BetaMapNodePhoto> Photos { get; set; } = [];
+
     // Counts the edits to the title and notes, to tell when they were changed elsewhere.
     public int TextRevision { get; set; }
 }

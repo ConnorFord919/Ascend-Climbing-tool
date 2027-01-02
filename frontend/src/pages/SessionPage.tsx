@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import Button from "../components/Button";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { iconButtonClass, trashButtonClass } from "../components/formStyles";
@@ -10,6 +10,7 @@ import type { NoteSection } from "../components/sessions/BlockEditor";
 import BlockList, { type BlockActions } from "../components/sessions/BlockList";
 import SessionClimbCard from "../components/sessions/SessionClimbCard";
 import SessionDetails from "../components/sessions/SessionDetails";
+import SessionReadOnly from "../components/sessions/SessionReadOnly";
 import { waitForSaves } from "../hooks/useAutosave";
 import * as accountService from "../services/accountService";
 import * as climbService from "../services/climbService";
@@ -23,6 +24,7 @@ import type {
   SessionClimb,
   UpdateSessionClimbRequest,
 } from "../types/session";
+import { climbPageOf } from "../utils/readOnlySession";
 import { hasBlock, putBlock, removeBlock } from "../utils/sessionBlocks";
 
 interface LoadedData {
@@ -31,12 +33,12 @@ interface LoadedData {
   climbs: Climb[]; // the user's unsent climbs, newest first
 }
 
-function BackLink() {
+function BackLink({ to = "/sessions", label = "All sessions" }: { to?: string; label?: string }) {
   return (
     <Link
-      to="/sessions"
-      aria-label="All sessions"
-      title="All sessions"
+      to={to}
+      aria-label={label}
+      title={label}
       className={`${iconButtonClass} text-periwinkle-600 hover:bg-periwinkle-50 hover:text-periwinkle-700`}
     >
       <BackIcon />
@@ -44,9 +46,12 @@ function BackLink() {
   );
 }
 
-// Loads the session, then hands over to the workspace.
+// Loads the session, then hands over to the workspace. With ?from= it was opened from a climb's
+// own page, where sessions can only be looked back at.
 function SessionPage() {
   const sessionId = Number(useParams().id);
+  const climbPage = climbPageOf(useSearchParams()[0]);
+  const backLink = climbPage === null ? <BackLink /> : <BackLink to={climbPage} label="Back to the climb" />;
   const [data, setData] = useState<LoadedData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -76,14 +81,19 @@ function SessionPage() {
   return (
     <section className="mx-auto max-w-3xl">
       {/* Once loaded, the session's card has its own. */}
-      {(error || data?.session.id !== sessionId) && <BackLink />}
+      {(error || data?.session.id !== sessionId) && backLink}
       {error && (
         <p role="alert" className="rounded bg-red-100 px-3 py-2 text-red-700">
           {error}
         </p>
       )}
       {!error && data?.session.id !== sessionId && <PageLoader label="Loading the session…" />}
-      {!error && data?.session.id === sessionId && <SessionWorkspace key={sessionId} initial={data} />}
+      {!error && data?.session.id === sessionId &&
+        (climbPage === null ? (
+          <SessionWorkspace key={sessionId} initial={data} />
+        ) : (
+          <SessionReadOnly session={data.session} backLink={backLink} />
+        ))}
     </section>
   );
 }
@@ -145,8 +155,8 @@ function SessionWorkspace({ initial }: { initial: LoadedData }) {
   }
 
   async function saveEntry(id: number, request: UpdateSessionClimbRequest) {
-    const { attempts, sent, highPoint, climb } = await sessionService.updateSessionClimb(id, request);
-    updateEntry(id, (entry) => ({ ...entry, attempts, sent, highPoint }));
+    const { attempts, sent, climb } = await sessionService.updateSessionClimb(id, request);
+    updateEntry(id, (entry) => ({ ...entry, attempts, sent }));
     updateClimb(climb); // sending a project completes it
   }
 
@@ -166,7 +176,7 @@ function SessionWorkspace({ initial }: { initial: LoadedData }) {
   const removeClimb = (entry: SessionClimb) =>
     setConfirmation({
       title: `Remove ${entry.climb.name}?`,
-      message: "Its notes and photos from this session will be deleted. The climb itself and its current beta map are kept.",
+      message: "Its notes, photos and any highpoint from this session will be deleted. The climb itself and its current beta map are kept.",
       confirmLabel: "Remove climb",
       action: async () => {
         await sessionService.removeSessionClimb(entry.id);
@@ -179,7 +189,7 @@ function SessionWorkspace({ initial }: { initial: LoadedData }) {
   const deleteSession = () =>
     setConfirmation({
       title: "Delete this session?",
-      message: "All its notes and photos will be deleted. The climbs themselves and their current beta maps are kept.",
+      message: "All its notes, photos and any highpoints set in it will be deleted. The climbs themselves and their current beta maps are kept.",
       confirmLabel: "Delete",
       action: async () => {
         await sessionService.deleteSession(session.id);

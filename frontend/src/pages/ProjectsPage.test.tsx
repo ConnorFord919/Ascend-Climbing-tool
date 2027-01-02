@@ -163,6 +163,7 @@ describe("ProjectsPage", () => {
     attempts: 1,
     sent,
     highPoint: null,
+    hasBetaMap: false,
     blocks: [],
   });
 

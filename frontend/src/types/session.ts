@@ -26,7 +26,6 @@ export interface SessionClimb {
   attempts: number;
   // Sent in this session. Whether a project is finished is climb.projectStatus.
   sent: boolean;
-  highPoint: string | null;
   blocks: Block[];
 }
 
@@ -61,8 +60,18 @@ export interface SessionSummary {
   sentCount: number;
 }
 
+// The highpoint set in a session, with its node as the beta map was then.
+export interface TimelineHighPoint {
+  nodeNumber: number | null; // from 1; null, like nodeTitle, when no node is marked
+  nodeTitle: string | null;
+  note: string;
+  photos: Photo[];
+}
+
 // How a climb went in one session, as shown on the climb's own page.
-export interface ClimbTimelineEntry extends Pick<SessionClimb, "attempts" | "sent" | "highPoint" | "blocks"> {
+export interface ClimbTimelineEntry extends Pick<SessionClimb, "attempts" | "sent" | "blocks"> {
+  highPoint: TimelineHighPoint | null; // only if set or changed in this session
+  hasBetaMap: boolean; // as of this session; only shown for projects
   sessionId: number;
   date: string;
   sessionTitle: string | null;
@@ -75,6 +84,7 @@ export interface ClimbTimeline {
   flashed: boolean; // sent on the first attempt ever logged
   photos: Photo[]; // of the climb itself; those in notes are in the entries
   betaMapPhotoIds: number[]; // those in photos that the beta map uses, in any version
+  hasBetaMap: boolean; // now; only shown for projects
   entries: ClimbTimelineEntry[]; // oldest first
 }
 
@@ -88,7 +98,7 @@ export type SaveSessionRequest = Pick<
 export type AddSessionClimbRequest = { climbId: number } | { newClimb: CreateClimbRequest };
 
 // PUT /api/session-climbs/{id}
-export type UpdateSessionClimbRequest = Pick<SessionClimb, "attempts" | "sent" | "highPoint">;
+export type UpdateSessionClimbRequest = Pick<SessionClimb, "attempts" | "sent">;
 
 // POST /api/sessions/{id}/blocks and PUT /api/blocks/{id}
 export type SaveBlockRequest = Pick<Block, "sessionClimbId" | "text">;

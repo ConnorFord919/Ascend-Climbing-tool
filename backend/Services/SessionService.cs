@@ -13,13 +13,20 @@ public class SessionService : ISessionService
     private readonly IMediaService _media;
     private readonly IMediaStorage _storage;
     private readonly IBetaMapService _betaMaps;
+    private readonly IHighPointService _highPoints;
 
-    public SessionService(AppDbContext db, IMediaService media, IMediaStorage storage, IBetaMapService betaMaps)
+    public SessionService(
+        AppDbContext db,
+        IMediaService media,
+        IMediaStorage storage,
+        IBetaMapService betaMaps,
+        IHighPointService highPoints)
     {
         _db = db;
         _media = media;
         _storage = storage;
         _betaMaps = betaMaps;
+        _highPoints = highPoints;
     }
 
     public async Task<IReadOnlyList<SessionSummaryResponse>> GetSessionsAsync(int userId)
@@ -105,17 +112,20 @@ public class SessionService : ISessionService
         await _db.EnsureUserExistsAsync(userId);
 
         var session = await FindSessionAsync(userId, sessionId);
-        var sends = await _db.SessionClimbs
+        // All of them, not just the sends: EF has to know them to move their maps and highpoints
+        // to later sessions before it deletes this one.
+        var sessionClimbs = await _db.SessionClimbs
             .Include(sc => sc.Climb)
-            .Where(sc => sc.SessionId == sessionId && sc.Sent)
+            .Where(sc => sc.SessionId == sessionId)
             .ToListAsync();
-        foreach (var send in sends)
+        foreach (var send in sessionClimbs.Where(sc => sc.Sent))
         {
             await ReopenIfOnlySendAsync(send);
         }
 
-        await _betaMaps.ReleaseVersionsAsync(
-            await _db.SessionClimbs.Where(sc => sc.SessionId == sessionId).Select(sc => sc.Id).ToListAsync());
+        var sessionClimbIds = sessionClimbs.Select(sc => sc.Id).ToList();
+        await _betaMaps.ReleaseVersionsAsync(sessionClimbIds);
+        await _highPoints.ReleaseAsync(sessionClimbIds);
 
         // The database cascades to the session's climbs and blocks.
         _db.Sessions.Remove(session);
@@ -196,7 +206,6 @@ public class SessionService : ISessionService
 
         sessionClimb.Attempts = request.Attempts!.Value;
         sessionClimb.Sent = request.Sent!.Value;
-        sessionClimb.HighPoint = request.HighPoint;
         await _db.SaveChangesAsync();
 
         return ToResponse(sessionClimb, sessionClimb.Blocks);
@@ -219,6 +228,7 @@ public class SessionService : ISessionService
         }
 
         await _betaMaps.ReleaseVersionsAsync([sessionClimbId]);
+        await _highPoints.ReleaseAsync([sessionClimbId]);
         _db.SessionClimbs.Remove(sessionClimb);
         await _db.SaveChangesAsync();
     }
@@ -308,7 +318,7 @@ public class SessionService : ISessionService
         await _db.SaveChangesAsync();
     }
 
-    // A beta map can be edited just as its session is being deleted. Then nothing was saved, so
+    // A beta map or highpoint can be edited just as its session is being deleted. Then nothing was saved, so
     // start again from what is there now.
     private async Task RetryOnConflictAsync(Func<Task> delete)
     {
@@ -316,7 +326,7 @@ public class SessionService : ISessionService
         {
             await delete();
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.IsUniqueViolation())
         {
             _db.ChangeTracker.Clear();
             await delete();
@@ -366,7 +376,10 @@ public class SessionService : ISessionService
         }
 
         var block = await _db.Blocks.FirstOrDefaultAsync(b => b.MediaId == media.Id);
-        if (media.ClimbId is not null || (block is not null && block.SessionId != sessionId))
+        if (media.ClimbId is not null
+            || (block is not null && block.SessionId != sessionId)
+            || await _db.BetaMapNodePhotos.AnyAsync(p => p.MediaId == media.Id)
+            || await _db.HighPointPhotos.AnyAsync(p => p.MediaId == media.Id))
         {
             throw new UploadIdReusedException();
         }
@@ -422,7 +435,6 @@ public class SessionService : ISessionService
         Climb = sessionClimb.Climb.ToResponse(),
         Attempts = sessionClimb.Attempts,
         Sent = sessionClimb.Sent,
-        HighPoint = sessionClimb.HighPoint,
         Blocks = blocks.ToResponses(_storage),
     };
 }

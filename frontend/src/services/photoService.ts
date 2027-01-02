@@ -2,6 +2,7 @@ import axios from "axios";
 import { PHOTO_UPLOAD_TIMEOUT_MS } from "../config";
 import { apiClient } from "./apiClient";
 import { toError } from "./apiError";
+import type { BetaMap, HighPoint } from "../types/betaMap";
 import type { Photo } from "../types/photo";
 import type { PhotoBlock } from "../types/session";
 
@@ -49,6 +50,29 @@ export function addSessionPhoto(
 // Adds a photo to the climb itself.
 export function addClimbPhoto(climbId: number, photo: Blob, uploadId: string): Promise<Photo> {
   return upload(`/climbs/${climbId}/photos`, photo, { uploadId });
+}
+
+// Adds a photo to the notes of a beta map's node, in one session's map or the current one
+// (null). Returns the saved map.
+export function addNodePhoto(
+  climbId: number,
+  sessionId: number | null,
+  nodeId: string,
+  photo: Blob,
+  uploadId: string,
+): Promise<BetaMap> {
+  const query = sessionId === null ? "" : `?sessionId=${sessionId}`;
+  return upload(`/climbs/${climbId}/beta-map/nodes/${nodeId}/photos${query}`, photo, { uploadId });
+}
+
+// Adds a photo to the highpoint of a session.
+export function addHighPointPhoto(
+  climbId: number,
+  sessionId: number,
+  photo: Blob,
+  uploadId: string,
+): Promise<HighPoint> {
+  return upload(`/climbs/${climbId}/sessions/${sessionId}/high-point/photos`, photo, { uploadId });
 }
 
 export async function deleteClimbPhoto(climbId: number, photoId: number): Promise<void> {

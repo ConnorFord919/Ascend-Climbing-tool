@@ -50,6 +50,7 @@ builder.Services.AddScoped<ILocationService, LocationService>();
 builder.Services.AddScoped<IClimbService, ClimbService>();
 builder.Services.AddScoped<ISessionService, SessionService>();
 builder.Services.AddScoped<IBetaMapService, BetaMapService>();
+builder.Services.AddScoped<IHighPointService, HighPointService>();
 
 builder.Services.AddAppIdentity(builder.Environment);
 builder.Services.AddAuthRateLimits();

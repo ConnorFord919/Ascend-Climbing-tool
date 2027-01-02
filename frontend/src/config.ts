@@ -22,11 +22,16 @@ export const SESSION_TITLE_RULES = { maxLength: 100 } as const;
 export const SESSION_RATING_RULES = { min: 1, max: 5 } as const;
 export const SESSION_DURATION_RULES = { minMinutes: 1, maxMinutes: 24 * 60 } as const;
 export const ATTEMPTS_RULES = { max: 999 } as const;
-export const HIGH_POINT_RULES = { maxLength: 200 } as const;
+export const HIGH_POINT_RULES = { noteMaxLength: 2_000 } as const;
 export const BLOCK_TEXT_RULES = { maxLength: 10_000 } as const;
 export const BETA_MAP_RULES = { maxNodes: 50, titleMaxLength: 100, notesMaxLength: 2_000 } as const;
-// Photos of the climb itself, not those in session notes. Older climbs may have more.
-export const CLIMB_PHOTO_RULES = { maxPhotos: 2 } as const;
+// How many photos fit in each place. To change one, change it here and the constant of the same
+// name in ValidationRules.cs; nothing else depends on the number. Session notes have no limit.
+export const PHOTO_LIMITS = {
+  climb: 2, // ClimbMaxPhotos; older climbs may have more
+  betaMapNode: 1, // BetaMapNodeMaxPhotos
+  highPoint: 1, // HighPointMaxPhotos
+} as const;
 export const PHOTO_RULES = {
   // Exactly these: given them, iPhones convert their HEIC photos to JPEG.
   accept: "image/jpeg,image/png,image/webp",

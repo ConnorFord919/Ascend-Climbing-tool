@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
-import { ATTEMPTS_RULES, HIGH_POINT_RULES } from "../../config";
+import { ATTEMPTS_RULES } from "../../config";
 import { useAutosave } from "../../hooks/useAutosave";
 import type { SessionClimb, UpdateSessionClimbRequest } from "../../types/session";
-import BetaMapPreview from "../betaMap/BetaMapPreview";
+import BetaMapSummary from "../betaMap/BetaMapSummary";
 import ProjectBadge from "../climbs/ProjectBadge";
-import { inputClass, trashButtonClass } from "../formStyles";
+import { trashButtonClass } from "../formStyles";
 import { TrashIcon } from "../icons";
 import Toggle from "../Toggle";
 import SaveIndicator from "./SaveIndicator";
@@ -36,15 +36,15 @@ function SessionClimbCard({
   const { climb } = entry;
   const { initial, status, error, schedule, flush } = useAutosave<UpdateSessionClimbRequest>({
     key: `sessionClimb.${entry.id}`,
-    saved: { attempts: entry.attempts, sent: entry.sent, highPoint: entry.highPoint },
+    saved: { attempts: entry.attempts, sent: entry.sent },
     save: onSave,
   });
-  const [draft, setDraft] = useState({ ...initial, highPoint: initial.highPoint ?? "" });
+  const [draft, setDraft] = useState(initial);
 
   function update(changes: Partial<typeof draft>) {
     const next = { ...draft, ...changes };
     setDraft(next);
-    schedule({ ...next, highPoint: next.highPoint.trim() || null });
+    schedule(next);
   }
 
   function changeSent(sent: boolean) {
@@ -109,19 +109,6 @@ function SessionClimbCard({
           </button>
         </div>
         <Toggle label="Sent" checked={draft.sent} onChange={changeSent} />
-        {climb.isProject && (
-          <label className="flex min-w-48 flex-1 items-center gap-2 font-medium">
-            <span className="shrink-0">High point</span>
-            <input
-              value={draft.highPoint}
-              onChange={(e) => update({ highPoint: e.target.value })}
-              onBlur={() => void flush()}
-              maxLength={HIGH_POINT_RULES.maxLength}
-              autoComplete="off"
-              className={`${inputClass} w-full min-w-0`}
-            />
-          </label>
-        )}
       </div>
       <SaveIndicator status={status} error={error} onRetry={() => void flush()} />
 
@@ -135,7 +122,15 @@ function SessionClimbCard({
         </button>
       )}
 
-      <BetaMapPreview climbId={climb.id} climbName={climb.name} sessionId={sessionId} date={sessionDate} />
+      {climb.isProject && (
+        <BetaMapSummary
+          climbId={climb.id}
+          climbName={climb.name}
+          sessionId={sessionId}
+          date={sessionDate}
+          isReadOnly={false}
+        />
+      )}
 
       {children}
     </section>

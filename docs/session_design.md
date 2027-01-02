@@ -51,7 +51,7 @@ position INTEGER NOT NULL,
 attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
 sent BOOLEAN NOT NULL DEFAULT false,
 send_style TEXT, -- flash | onsight | redpoint; NULL unless sent
-high_point TEXT,
+high_point TEXT, -- replaced by highpoints (see below)
 summary TEXT,
 UNIQUE (session_id, climb_id),
 UNIQUE (id, session_id) -- target for the blocks foreign key
@@ -139,7 +139,7 @@ ORDER BY s.date DESC, s.created_at DESC, b.position;
 Group by session in the API. Compute total attempts from the grouped sessions, not the raw rows, because the join repeats attempts for every block.
 
 UI
-Session page: a general notes card, then one card per climb with name, grade, project badge, attempts stepper, sent toggle, high point (projects only) and blocks.
+Session page: a general notes card, then one card per climb with name, grade, project badge, attempts stepper, sent toggle, highpoint (projects only, see below) and blocks.
 Linking notes: a block belongs to the card it was added in. There is no separate tagging step. Provide a "Move to..." action to reassign it.
 Add climb picker: ongoing projects, then other unsent climbs, then "Log a new climb" (name, grade, discipline, "make this a project").
 Project page: climb details, beta, stats, then the session timeline.
@@ -194,13 +194,22 @@ Slice Build Done when
 6. Video Transcoding, duration and count limits A 61+ second clip and a third video are both rejected by the server
    Beta maps as built
 A map drawn over a climb's own photos, instead of the beta text column. Tables: beta_map_versions (one per session, plus a starting version) and beta_map_nodes.
-Current map: the version edited last (highest revision), not the one with the latest date.
-Saving: always to the climb's latest session, by date. Its first edit copies the current map, and nodes keep their ids.
-Older sessions: read-only, showing their own version, else the most recent earlier one, else the starting version.
-Backdated session: read-only, and changes nothing. Changed date: no version moves, and the next edit saves to whichever session is then the latest.
-Deleted session: its version goes to the next session if that has none. Otherwise the current map is kept without a session until its next edit, and any other version is deleted.
+Current map: the one the climb's latest session (by date) shows, not the one edited last.
+Saving: to the session the map was opened from, however old. Its first edit copies the map it shows, and nodes keep their ids.
+Each session shows its own version, else the most recent earlier one, else the starting version. So an edit never changes earlier sessions, but later ones without their own version show it too.
+Backdated session: changes nothing until it is edited. Changed date: each session keeps its own version, and the current map is that of whichever session is then the latest.
+Deleted session: its version goes to the next session if that has none. Otherwise the latest session's map is kept without a session until its next edit, and any other version is deleted.
+Nodes: shown as Move 1, Move 2 and so on in order, with an optional title, notes and a photo of their own (beta_map_node_photos), all kept per version.
+Editing: only from a session opened from the Sessions page, or from the project page while the climb is in no session. Sessions opened from a project or the logbook are read-only as a whole.
 Photos: at most 2 per climb. A removed photo is kept, with its nodes, while any version uses it.
 
 Out of scope for now
 
 Grade conversion, paid tiers, storage quotas, per-attempt records, offline drafts, video trimming, in-app capture, sharing.
+Only projects have a beta map.
+Highpoints as built
+The furthest point reached on a project in one go, instead of the high_point column. Table: high_points, at most one per session_climb, with an optional beta map node, a note and one photo (high_point_photos).
+Persistence: a session shows its own highpoint, else the last one set before it. The first change in a session starts from a copy, so earlier sessions never change.
+Editing: in any session opened from the Sessions page. Marking a different node clears the note and photo.
+Deleted node: the map shows no mark until another node is marked, but keeps the note and photo.
+Deleted session: its highpoint goes with it, unless a later session was showing it and takes it over.

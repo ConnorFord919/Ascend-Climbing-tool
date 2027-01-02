@@ -202,11 +202,11 @@ public sealed class SessionServiceTests : IDisposable
         await CallAsync(s => s.AddClimbAsync(
             userId, second.Id, new AddSessionClimbRequest { ClimbId = project.Climb.Id }));
         await CallAsync(s => s.UpdateSessionClimbAsync(
-            userId, project.Id, new UpdateSessionClimbRequest { Attempts = 5, Sent = false, HighPoint = "Last move" }));
+            userId, project.Id, new UpdateSessionClimbRequest { Attempts = 5, Sent = false }));
 
         var firstSaved = await CallAsync(s => s.GetSessionAsync(userId, first.Id));
         Assert.Equal(["Project", "Warm-up"], firstSaved.Climbs.Select(c => c.Climb.Name));
-        Assert.Equal((5, "Last move"), (firstSaved.Climbs[0].Attempts, firstSaved.Climbs[0].HighPoint));
+        Assert.Equal(5, firstSaved.Climbs[0].Attempts);
         Assert.Single(firstSaved.Climbs[0].Blocks);
 
         var repeated = Assert.Single((await CallAsync(s => s.GetSessionAsync(userId, second.Id))).Climbs);

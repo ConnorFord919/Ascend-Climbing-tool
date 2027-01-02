@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { BETA_MAP_RULES } from "../../config";
-import { useAutosave } from "../../hooks/useAutosave";
-import type { BetaMapNode, SaveNodeTextRequest } from "../../types/betaMap";
+import { BETA_MAP_RULES, PHOTO_LIMITS } from "../../config";
+import { trackSave, useAutosave } from "../../hooks/useAutosave";
+import type { BetaMap, BetaMapNode, SaveNodeTextRequest } from "../../types/betaMap";
 import { nodeDraftKey } from "../../utils/betaMap";
 import AutoGrowTextarea from "../AutoGrowTextarea";
 import { inputClass, labelClass } from "../formStyles";
+import NotePhotos from "../photos/NotePhotos";
 import SaveIndicator from "../sessions/SaveIndicator";
 
 type NodeText = Pick<BetaMapNode, "title" | "notes">;
@@ -25,6 +26,7 @@ function keepBothNotes(saved: NodeText, draft: NodeText): NodeText {
 
 interface NodePanelProps {
   climbId: number;
+  sessionId: number | null; // whose map it is; null for the starting version
   node: BetaMapNode;
   // Kept on the page while another node is shown, so a save that fails isn't forgotten.
   isHidden: boolean;
@@ -32,15 +34,31 @@ interface NodePanelProps {
   isClosing: boolean;
   // Saves the text and returns the node's new textRevision.
   onSave: (nodeId: string, request: SaveNodeTextRequest) => Promise<number>;
+  onAddPhoto: (nodeId: string, photo: Blob, uploadId: string) => Promise<BetaMap>;
+  // Shows the map with the added photo, which may have been added by an earlier visit.
+  onPhotoAdded: (map: BetaMap) => void;
+  // Shows the result itself.
+  onDeletePhoto: (nodeId: string, photoId: number) => Promise<void>;
 }
 
-// The selected node's title and notes, saved as the user types. Give it the node as its key.
-function NodePanel({ climbId, node, isHidden, isClosing, onSave }: NodePanelProps) {
+// The selected node's title, notes and photos, saved as the user types. Give it the node as its key.
+function NodePanel({
+  climbId,
+  sessionId,
+  node,
+  isHidden,
+  isClosing,
+  onSave,
+  onAddPhoto,
+  onPhotoAdded,
+  onDeletePhoto,
+}: NodePanelProps) {
+  const key = nodeDraftKey(climbId, sessionId, node.id);
   // The revision this editor's text is based on. Never taken from a newer map, or an edit
   // made elsewhere would be overwritten instead of noticed.
   const textRevision = useRef(node.textRevision);
   const { initial, status, error, schedule, flush } = useAutosave<NodeText>({
-    key: nodeDraftKey(climbId, node.id),
+    key,
     saved: { title: node.title, notes: node.notes },
     save: async (text) => {
       textRevision.current = await onSave(node.id, { ...text, textRevision: textRevision.current });
@@ -48,6 +66,8 @@ function NodePanel({ climbId, node, isHidden, isClosing, onSave }: NodePanelProp
     merge: keepBothNotes,
   });
   const [draft, setDraft] = useState(initial);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isClosing) {
@@ -61,10 +81,22 @@ function NodePanel({ climbId, node, isHidden, isClosing, onSave }: NodePanelProp
     schedule(next);
   }
 
+  async function deletePhoto(photoId: number) {
+    setIsDeleting(true);
+    setPhotoError(null);
+    try {
+      await trackSave(onDeletePhoto(node.id, photoId));
+    } catch (err) {
+      setPhotoError(err instanceof Error ? err.message : "Could not delete the photo.");
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
   return (
     <div hidden={isHidden} className="flex flex-col gap-4 [&[hidden]]:hidden">
       <label className={labelClass}>
-        Title
+        Title (optional)
         <input
           value={draft.title}
           onChange={(e) => update({ title: e.target.value })}
@@ -89,6 +121,22 @@ function NodePanel({ climbId, node, isHidden, isClosing, onSave }: NodePanelProp
       <div className="min-h-6">
         <SaveIndicator status={status} error={error} onRetry={() => void flush()} />
       </div>
+      {photoError && (
+        <p role="alert" className="text-sm text-red-700">
+          {photoError}
+        </p>
+      )}
+      <NotePhotos
+        photos={node.photos}
+        limit={PHOTO_LIMITS.betaMapNode}
+        caption="Move"
+        deleteMessage="It is removed from this move. Older sessions keep theirs."
+        isBusy={isDeleting}
+        onDelete={(photoId) => void deletePhoto(photoId)}
+        uploadsKey={key}
+        upload={(file, uploadId) => onAddPhoto(node.id, file, uploadId)}
+        onAdded={onPhotoAdded}
+      />
     </div>
   );
 }

@@ -1,9 +1,25 @@
-import type { NodePlace } from "../types/betaMap";
+import type { HighPoint, NodePlace } from "../types/betaMap";
 
 // The geometry of a beta map, and the changes its editor makes. Nodes are always in order.
 
-// Where a node's unsaved title and notes are kept (see draftStorage).
-export const nodeDraftKey = (climbId: number, nodeId: string) => `betaMapNode.${climbId}.${nodeId}`;
+// Where a node's unsaved title and notes are kept (see draftStorage). Each session has its own
+// text for a node. Null is the starting version.
+export const nodeDraftKey = (climbId: number, sessionId: number | null, nodeId: string) =>
+  `betaMapNode.${climbId}.${sessionId ?? "starting"}.${nodeId}`;
+
+// A climb's map: the current one, or the one of a session. Read-only if it is opened from the
+// climb's own page, where sessions can only be looked back at.
+export function betaMapUrl(
+  climbId: number,
+  { sessionId, isReadOnly = false, atHighPoint = false }: { sessionId?: number; isReadOnly?: boolean; atHighPoint?: boolean } = {},
+): string {
+  const params = new URLSearchParams({
+    ...(sessionId !== undefined && { session: String(sessionId) }),
+    ...(isReadOnly && { view: "readonly" }),
+    ...(atHighPoint && { panel: "highpoint" }),
+  });
+  return `/climbs/${climbId}/beta-map${params.size > 0 ? `?${params}` : ""}`;
+}
 
 export interface Point {
   x: number;
@@ -37,6 +53,13 @@ export function linesOn(nodes: NodePlace[], photoId: number): MapLine[] {
     return from.photoId === photoId && to.photoId === photoId ? [{ from, to, insertAt: index + 1 }] : [];
   });
 }
+
+// Each node is a move, numbered from 1 in the order of the climb.
+export const nodeName = (number: number, title: string) =>
+  `Move ${number}${title.trim() ? `: ${title.trim()}` : ""}`;
+
+export const isEmptyHighPoint = (highPoint: HighPoint | null) =>
+  !highPoint || (highPoint.nodeId === null && highPoint.note.trim() === "" && highPoint.photos.length === 0);
 
 export function insertNode(nodes: NodePlace[], node: NodePlace, index = nodes.length): NodePlace[] {
   return [...nodes.slice(0, index), node, ...nodes.slice(index)];

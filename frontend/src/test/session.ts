@@ -9,7 +9,6 @@ export function testSessionClimb(overrides: Partial<SessionClimb> = {}): Session
     climb: testClimb(),
     attempts: 0,
     sent: false,
-    highPoint: null,
     blocks: [{ id: id * 10, sessionClimbId: id, type: "text", text: "Heel hook" }],
     ...overrides,
   };
@@ -17,7 +16,15 @@ export function testSessionClimb(overrides: Partial<SessionClimb> = {}): Session
 
 // The timeline of an active project that is in no session yet.
 export function testTimeline(overrides: Partial<ClimbTimeline> = {}): ClimbTimeline {
-  return { climb: testClimb(), flashed: false, photos: [], betaMapPhotoIds: [], entries: [], ...overrides };
+  return {
+    climb: testClimb(),
+    flashed: false,
+    photos: [],
+    betaMapPhotoIds: [],
+    hasBetaMap: false,
+    entries: [],
+    ...overrides,
+  };
 }
 
 // A session with one general note (id 1) and one climb.

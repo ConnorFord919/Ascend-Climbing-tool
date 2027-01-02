@@ -77,3 +77,10 @@
   --color-spinner-end: var(--color-royal-orchid-500);
   --color-skeleton: var(--color-charcoal-brown-200);
 }
+
+/* Beta maps: the line's gradient, from the start of the climb to its finish. Static, because
+   only BetaMapDrawing's inline styles use them. */
+@theme static {
+  --color-route-start: var(--color-amethyst-700);
+  --color-route-end: var(--color-royal-orchid-400);
+}

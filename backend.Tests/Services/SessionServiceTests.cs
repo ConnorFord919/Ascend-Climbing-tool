@@ -357,12 +357,20 @@ public sealed class SessionServiceTests : IDisposable
     {
         var userId = await AddUserAsync("alice");
         var session = await AddSessionAsync(userId);
-        await CallAsync(s => s.AddClimbAsync(userId, session.Id, NewClimb("Dyno")));
+        var entry = await CallAsync(s => s.AddClimbAsync(userId, session.Id, NewClimb("Dyno")));
 
         using var db = _testDb.CreateContext();
+        // Its beta map goes too. Nodes need a photo, which has to be deleted before the user anyway.
+        var now = DateTime.UtcNow;
+        db.BetaMapVersions.Add(new BetaMapVersion
+        {
+            ClimbId = entry.Climb.Id, SessionClimbId = entry.Id, Revision = 1, CreatedAt = now, UpdatedAt = now,
+        });
+        await db.SaveChangesAsync();
         await Assert.ThrowsAnyAsync<Exception>(() => db.Climbs.ExecuteDeleteAsync());
         await db.Users.ExecuteDeleteAsync();
 
+        Assert.Equal(0, await db.BetaMapVersions.CountAsync());
         Assert.Equal(0, await db.Climbs.CountAsync());
         Assert.Equal(0, await db.Sessions.CountAsync());
     }

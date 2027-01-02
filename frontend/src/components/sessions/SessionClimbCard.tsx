@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ATTEMPTS_RULES, HIGH_POINT_RULES } from "../../config";
 import { useAutosave } from "../../hooks/useAutosave";
 import type { SessionClimb, UpdateSessionClimbRequest } from "../../types/session";
+import BetaMapPreview from "../betaMap/BetaMapPreview";
 import ProjectBadge from "../climbs/ProjectBadge";
 import { inputClass, trashButtonClass } from "../formStyles";
 import { TrashIcon } from "../icons";
@@ -13,6 +14,8 @@ const stepButtonClass =
 
 interface SessionClimbCardProps {
   entry: SessionClimb;
+  sessionId: number;
+  sessionDate: string;
   onSave: (request: UpdateSessionClimbRequest) => Promise<void>;
   onReopenProject: () => void;
   onRemove: () => void;
@@ -21,7 +24,15 @@ interface SessionClimbCardProps {
 }
 
 // One climb in a session: how it went, then its notes.
-function SessionClimbCard({ entry, onSave, onReopenProject, onRemove, children }: SessionClimbCardProps) {
+function SessionClimbCard({
+  entry,
+  sessionId,
+  sessionDate,
+  onSave,
+  onReopenProject,
+  onRemove,
+  children,
+}: SessionClimbCardProps) {
   const { climb } = entry;
   const { initial, status, error, schedule, flush } = useAutosave<UpdateSessionClimbRequest>({
     key: `sessionClimb.${entry.id}`,
@@ -123,6 +134,8 @@ function SessionClimbCard({ entry, onSave, onReopenProject, onRemove, children }
           Reopen project
         </button>
       )}
+
+      <BetaMapPreview climbId={climb.id} climbName={climb.name} sessionId={sessionId} date={sessionDate} />
 
       {children}
     </section>

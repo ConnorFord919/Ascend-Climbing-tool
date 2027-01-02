@@ -5,7 +5,7 @@ import ConfirmDialog from "../ConfirmDialog";
 // What goes and what stays. Matches DeleteProjectAsync and DeleteClimbAsync in ClimbService.
 function consequences(entries: ClimbTimelineEntry[]): string {
   if (entries.length === 0) {
-    return "The climb and its photos will be deleted. This can't be undone.";
+    return "The climb, its photos and its beta map will be deleted. This can't be undone.";
   }
   if (entries.some((entry) => entry.sent)) {
     return "It will no longer be a project. The climb stays in your logbook with its photos, and your session notes are kept.";

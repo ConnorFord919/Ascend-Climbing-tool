@@ -16,7 +16,10 @@ public class TestMedia
     public MediaService CreateMediaService(AppDbContext db) =>
         new(db, Processor, Storage, NullLogger<MediaService>.Instance);
 
-    public SessionService CreateSessionService(AppDbContext db) => new(db, CreateMediaService(db), Storage);
+    public SessionService CreateSessionService(AppDbContext db) =>
+        new(db, CreateMediaService(db), Storage, CreateBetaMapService(db));
+
+    public BetaMapService CreateBetaMapService(AppDbContext db) => new(db, Storage);
 
     public ClimbService CreateClimbService(AppDbContext db) => new(db, CreateMediaService(db), Storage);
 

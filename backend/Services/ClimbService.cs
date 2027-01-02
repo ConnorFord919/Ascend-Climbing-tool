@@ -3,6 +3,7 @@ using Ascend.Api.Dtos.Climbs;
 using Ascend.Api.Dtos.Photos;
 using Ascend.Api.Exceptions;
 using Ascend.Api.Models;
+using Ascend.Api.Validation;
 using Microsoft.EntityFrameworkCore;
 
 namespace Ascend.Api.Services;
@@ -78,6 +79,10 @@ public class ClimbService : IClimbService
             .Where(m => m.ClimbId == climbId && m.UserId == userId)
             .OrderBy(m => m.Id)
             .ToListAsync();
+        var betaMapPhotoIds = await _db.Media
+            .Where(m => m.ClimbId == climbId && m.UserId == userId && _db.BetaMapNodes.Any(n => n.MediaId == m.Id))
+            .Select(m => m.Id)
+            .ToListAsync();
         var entries = await _db.SessionClimbs
             .AsNoTracking()
             .Include(sc => sc.Session)
@@ -92,6 +97,7 @@ public class ClimbService : IClimbService
             Climb = climb.ToResponse(),
             Flashed = IsFlashed(entries),
             Photos = photos.Select(m => m.ToResponse(_storage)).ToList(),
+            BetaMapPhotoIds = betaMapPhotoIds,
             Entries = entries.Select(ToTimelineEntry).ToList(),
         };
     }
@@ -214,6 +220,11 @@ public class ClimbService : IClimbService
             }
         }
 
+        if (await _db.Media.CountAsync(m => m.ClimbId == climbId) >= ValidationRules.ClimbMaxPhotos)
+        {
+            throw new ClimbPhotoLimitException();
+        }
+
         media = await _media.SavePhotoAsync(userId, request);
         media.ClimbId = climbId;
         await _db.SaveChangesAsync();
@@ -228,7 +239,8 @@ public class ClimbService : IClimbService
         var media = await _db.Media.FirstOrDefaultAsync(
             m => m.Id == photoId && m.ClimbId == climbId && m.UserId == userId)
             ?? throw new NotFoundException("Photo");
-        media.ClimbId = null; // unused now, so cleanup deletes it and its files
+        // Cleanup deletes it and its files, unless a version of the beta map still needs it.
+        media.ClimbId = null;
         await _db.SaveChangesAsync();
     }
 

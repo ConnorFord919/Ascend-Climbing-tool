@@ -24,6 +24,9 @@ export const SESSION_DURATION_RULES = { minMinutes: 1, maxMinutes: 24 * 60 } as 
 export const ATTEMPTS_RULES = { max: 999 } as const;
 export const HIGH_POINT_RULES = { maxLength: 200 } as const;
 export const BLOCK_TEXT_RULES = { maxLength: 10_000 } as const;
+export const BETA_MAP_RULES = { maxNodes: 50, titleMaxLength: 100, notesMaxLength: 2_000 } as const;
+// Photos of the climb itself, not those in session notes. Older climbs may have more.
+export const CLIMB_PHOTO_RULES = { maxPhotos: 2 } as const;
 export const PHOTO_RULES = {
   // Exactly these: given them, iPhones convert their HEIC photos to JPEG.
   accept: "image/jpeg,image/png,image/webp",

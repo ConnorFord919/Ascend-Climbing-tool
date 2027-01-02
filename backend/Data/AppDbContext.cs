@@ -32,6 +32,10 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole<int>, int>
 
     public DbSet<Media> Media => Set<Media>();
 
+    public DbSet<BetaMapVersion> BetaMapVersions => Set<BetaMapVersion>();
+
+    public DbSet<BetaMapNode> BetaMapNodes => Set<BetaMapNode>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Identity's tables, with their standard names (AspNetUsers and so on).
@@ -181,6 +185,40 @@ public class AppDbContext : IdentityDbContext<User, IdentityRole<int>, int>
                 .HasForeignKey(m => new { m.ClimbId, m.UserId })
                 .HasPrincipalKey(c => new { c.Id, c.UserId })
                 .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<BetaMapVersion>(version =>
+        {
+            version.HasOne<Climb>().WithMany().HasForeignKey(v => v.ClimbId).OnDelete(DeleteBehavior.Cascade);
+
+            // SetNull, so deleting a session can never take the climb's current map with it.
+            // BetaMapService.ReleaseVersionsAsync decides what happens to the version first.
+            version.HasOne(v => v.SessionClimb).WithOne().HasForeignKey<BetaMapVersion>(v => v.SessionClimbId)
+                .OnDelete(DeleteBehavior.SetNull);
+            version.HasMany(v => v.Nodes).WithOne().HasForeignKey(n => n.VersionId).OnDelete(DeleteBehavior.Cascade);
+
+            // Two edits based on the same map can't both be saved: in one version the token
+            // stops the second, and in different versions the unique index does.
+            version.Property(v => v.Revision).IsConcurrencyToken();
+            version.HasIndex(v => new { v.ClimbId, v.Revision }).IsUnique();
+
+            version.HasIndex(v => v.ClimbId).HasDatabaseName("IX_BetaMapVersions_Starting")
+                .IsUnique().HasFilter("\"IsStarting\"");
+            version.ToTable(table => table.HasCheckConstraint(
+                "CK_BetaMapVersions_IsStarting", "NOT \"IsStarting\" OR \"SessionClimbId\" IS NULL"));
+        });
+
+        modelBuilder.Entity<BetaMapNode>(node =>
+        {
+            node.HasKey(n => new { n.VersionId, n.NodeId });
+            node.Property(n => n.NodeId).ValueGeneratedNever();
+            node.Property(n => n.Title).HasMaxLength(ValidationRules.BetaMapNodeTitleMaxLength);
+            node.Property(n => n.Notes).HasMaxLength(ValidationRules.BetaMapNodeNotesMaxLength);
+
+            // NoAction: a photo can't be deleted while any version of a map needs it.
+            node.HasOne(n => n.Media).WithMany().HasForeignKey(n => n.MediaId).OnDelete(DeleteBehavior.NoAction);
+            node.ToTable(table => table.HasCheckConstraint(
+                "CK_BetaMapNodes_Place", "\"X\" BETWEEN 0 AND 1 AND \"Y\" BETWEEN 0 AND 1"));
         });
     }
 }

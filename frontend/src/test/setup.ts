@@ -11,6 +11,13 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
   this.open = false;
 };
 
+// jsdom has no layout, so nothing ever changes size.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 afterEach(() => {
   cleanup(); // unmount anything rendered by the test
   sessionStorage.clear(); // no draft leaks from one test into the next

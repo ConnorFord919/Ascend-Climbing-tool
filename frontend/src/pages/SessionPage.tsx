@@ -166,7 +166,7 @@ function SessionWorkspace({ initial }: { initial: LoadedData }) {
   const removeClimb = (entry: SessionClimb) =>
     setConfirmation({
       title: `Remove ${entry.climb.name}?`,
-      message: "Its notes and photos from this session will be deleted. The climb itself is kept.",
+      message: "Its notes and photos from this session will be deleted. The climb itself and its current beta map are kept.",
       confirmLabel: "Remove climb",
       action: async () => {
         await sessionService.removeSessionClimb(entry.id);
@@ -179,7 +179,7 @@ function SessionWorkspace({ initial }: { initial: LoadedData }) {
   const deleteSession = () =>
     setConfirmation({
       title: "Delete this session?",
-      message: "All its notes and photos will be deleted. The climbs themselves are kept.",
+      message: "All its notes and photos will be deleted. The climbs themselves and their current beta maps are kept.",
       confirmLabel: "Delete",
       action: async () => {
         await sessionService.deleteSession(session.id);
@@ -249,6 +249,8 @@ function SessionWorkspace({ initial }: { initial: LoadedData }) {
           <SessionClimbCard
             key={entry.id}
             entry={entry}
+            sessionId={session.id}
+            sessionDate={session.date}
             onSave={(request) => saveEntry(entry.id, request)}
             onReopenProject={() => void reopenProject(entry)}
             onRemove={() => removeClimb(entry)}

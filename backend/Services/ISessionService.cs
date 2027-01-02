@@ -18,7 +18,7 @@ public interface ISessionService
 
     Task<SessionResponse> UpdateSessionAsync(int userId, int sessionId, SaveSessionRequest request);
 
-    /// <summary>Deletes the session and its notes. The climbs themselves stay, but a project whose only send was here is active again.</summary>
+    /// <summary>Deletes the session and its notes. The climbs themselves stay, with their current beta maps, but a project whose only send was here is active again.</summary>
     Task DeleteSessionAsync(int userId, int sessionId);
 
     /// <summary>Adds a climb, creating it first if it's new, with one empty block to write in.</summary>
@@ -32,7 +32,7 @@ public interface ISessionService
     Task<SessionClimbResponse> UpdateSessionClimbAsync(
         int userId, int sessionClimbId, UpdateSessionClimbRequest request);
 
-    /// <summary>Removes the climb and its notes from the session. The climb itself stays, but a project whose only send this was is active again.</summary>
+    /// <summary>Removes the climb and its notes from the session. The climb itself stays, with its current beta map, but a project whose only send this was is active again.</summary>
     Task DeleteSessionClimbAsync(int userId, int sessionClimbId);
 
     Task<BlockResponse> CreateBlockAsync(int userId, int sessionId, SaveBlockRequest request);

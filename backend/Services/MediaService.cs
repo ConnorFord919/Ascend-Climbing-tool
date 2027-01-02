@@ -48,7 +48,11 @@ public class MediaService : IMediaService
         var cutoff = DateTime.UtcNow - UnusedGracePeriod;
         var unusedMedia = _db.Media
             .AsNoTracking()
-            .Where(m => m.CreatedAt < cutoff && m.ClimbId == null && !_db.Blocks.Any(b => b.MediaId == m.Id));
+            .Where(m => m.CreatedAt < cutoff
+                && m.ClimbId == null
+                && !_db.Blocks.Any(b => b.MediaId == m.Id)
+                // Any version of a beta map, not just the current one.
+                && !_db.BetaMapNodes.Any(n => n.MediaId == m.Id));
 
         foreach (var media in await unusedMedia.OrderBy(m => m.Id).ToListAsync(cancellationToken))
         {

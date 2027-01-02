@@ -40,6 +40,13 @@ public static class ValidationRules
     public const int HighPointMaxLength = 200;
     public const int BlockTextMaxLength = 10_000;
 
+    public const int BetaMapMaxNodes = 50;
+    public const int BetaMapNodeTitleMaxLength = 100;
+    public const int BetaMapNodeNotesMaxLength = 2_000;
+
+    // Photos of the climb itself. Climbs from before this limit may have more.
+    public const int ClimbMaxPhotos = 2;
+
     // What reaches the API. The browser shrinks photos first, so these are generous.
     public const int PhotoUploadMaxBytes = 5 * 1024 * 1024;
     // The whole request: the file plus the other form fields and multipart separators.

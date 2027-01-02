@@ -27,6 +27,19 @@ it("uploads every photo, and retries a failed one with the same upload id", asyn
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
+it("uploads only as many photos as there is room for, and says so", async () => {
+  const upload = vi.fn<(photo: Blob, uploadId: string) => Promise<string>>().mockResolvedValue("stored");
+  const onAdded = vi.fn();
+  render(<AddPhotoButton className="" uploadsKey="room" upload={upload} onAdded={onAdded} room={1} />);
+
+  pickPhotos(screen.getByLabelText("Choose photos"), "a.jpg", "b.jpg");
+
+  expect(screen.getByRole("alert")).toHaveTextContent("Not all the photos you chose fit");
+  await waitFor(() => expect(screen.getByRole("button", { name: "+ Photo" })).toBeEnabled());
+  expect(onAdded).toHaveBeenCalledOnce();
+  expect(upload).toHaveBeenCalledOnce();
+});
+
 it("carries on after leaving the page, and shows the outcome on coming back", async () => {
   let finishFirst = (_stored: string) => {};
   const upload = vi

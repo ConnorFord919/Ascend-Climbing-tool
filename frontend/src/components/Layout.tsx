@@ -4,8 +4,13 @@ import AppLoader from "./AppLoader";
 import Button from "./Button";
 import Header from "./Header";
 
+interface LayoutProps {
+  // Gives the page the whole window, without the header.
+  isFullScreen?: boolean;
+}
+
 // Shared shell for every page: the header stays put, the routed page renders in <Outlet />.
-function Layout() {
+function Layout({ isFullScreen = false }: LayoutProps) {
   const { isLoading, loadError, retryLoad } = useAuth();
 
   // Only as the app opens. A retry keeps the page, which may have a half-filled form.
@@ -15,8 +20,8 @@ function Layout() {
 
   return (
     <div className="min-h-screen bg-charcoal-brown-50 text-charcoal-brown-900">
-      <Header />
-      <main className="mx-auto my-8 max-w-5xl px-6">
+      {!isFullScreen && <Header />}
+      <main className={isFullScreen ? undefined : "mx-auto my-8 max-w-5xl px-6"}>
         {loadError && (
           <div
             role="alert"
